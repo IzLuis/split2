@@ -12,6 +12,7 @@ import { RoleBadge } from '@/components/role-badge';
 import { formatCurrency, formatDate, formatMemberLabel } from '@/lib/utils';
 import { LeaveGroupForm } from './leave-group-form';
 import { redirect } from 'next/navigation';
+import { GroupBalanceSummary } from '@/components/group-balance-summary';
 
 export default async function GroupDetailPage({
   params,
@@ -34,6 +35,26 @@ export default async function GroupDetailPage({
   const memberMap = new Map(
     members.map((member) => [member.user_id, formatMemberLabel(member.profiles, locale)]),
   );
+
+  const memberMapRecord = Object.fromEntries(
+    members.map((member) => [member.user_id, formatMemberLabel(member.profiles, locale)]),
+  );
+
+  const ledgerExpenses = summary.expenses.map((expense) => ({
+    id: expense.id,
+    paidBy: expense.paid_by,
+    totalAmountCents: expense.total_amount_cents,
+    splits: expense.participants.map((participant) => ({
+      userId: participant.user_id,
+      amountCents: participant.share_amount_cents,
+    })),
+  }));
+
+  const ledgerSettlements = summary.settlements.map((settlement) => ({
+    payerId: settlement.payer_id,
+    receiverId: settlement.receiver_id,
+    amountCents: settlement.amount_cents,
+  }));
   const currentMember = members.find((member) => member.user_id === user.id);
   const canEditGroup = currentMember?.role === 'owner';
   const canLeaveGroup = currentMember?.role === 'member';
@@ -171,53 +192,18 @@ export default async function GroupDetailPage({
         </ul>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm">
-        <h2 className="text-lg font-medium text-slate-900">
-          {tx(locale, 'Balance summary', 'Resumen de balances')}
-        </h2>
-        <p className="mt-1 text-xs text-slate-500">
-          {tx(locale, 'Mode', 'Modo')}: {group.calculation_mode === 'reduced'
-            ? tx(locale, 'Reduced transfers', 'Transferencias reducidas')
-            : tx(locale, 'Normal', 'Normal')}
-        </p>
-        {unresolvedItemized.length > 0 ? (
-          <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            {unresolvedItemizedMessage}
-          </p>
-        ) : null}
-        {summary.statements.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-600">
-            {tx(locale, 'All settled up in this group.', 'Todo está saldado en este grupo.')}
-          </p>
-        ) : (
-          <ul className="mt-3 space-y-2">
-            {summary.statements.map((statement) => (
-              <li key={`${statement.fromUserId}-${statement.toUserId}`} className="text-sm text-slate-700">
-                <span className="font-medium">{memberMap.get(statement.fromUserId) || tx(locale, 'Unknown', 'Desconocido')}</span>{' '}
-                {locale === 'es' ? 'debe a' : 'owes'}{' '}
-                <span className="font-medium">{memberMap.get(statement.toUserId) || tx(locale, 'Unknown', 'Desconocido')}</span>{' '}
-                <span className="font-semibold">
-                  {formatCurrency(statement.amountCents, summary.expenses[0]?.currency || 'USD')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {Object.entries(summary.netBalances)
-            .sort((a, b) => b[1] - a[1])
-            .map(([userId, balance]) => (
-              <div key={userId} className="rounded-md border border-slate-200 p-3 text-sm">
-                <p className="font-medium text-slate-900">{memberMap.get(userId) || tx(locale, 'Unknown', 'Desconocido')}</p>
-                <p className={balance >= 0 ? 'text-emerald-700' : 'text-rose-700'}>
-                  {balance >= 0 ? tx(locale, 'Gets back ', 'Recibe ') : tx(locale, 'Owes ', 'Debe ')}
-                  {formatCurrency(Math.abs(balance), summary.expenses[0]?.currency || 'USD')}
-                </p>
-              </div>
-            ))}
-        </div>
-      </section>
+      <GroupBalanceSummary
+        groupId={groupId}
+        initialCalculationMode={(group.calculation_mode as 'normal' | 'reduced') ?? 'normal'}
+        isOwner={canEditGroup}
+        locale={locale}
+        ledgerExpenses={ledgerExpenses}
+        ledgerSettlements={ledgerSettlements}
+        memberMap={memberMapRecord}
+        defaultCurrency={group.default_currency || 'USD'}
+        unresolvedItemizedCount={unresolvedItemized.length}
+        unresolvedItemizedMessage={unresolvedItemizedMessage}
+      />
 
       <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm">
         <h2 className="text-lg font-medium text-slate-900">{tx(locale, 'Events', 'Eventos')}</h2>

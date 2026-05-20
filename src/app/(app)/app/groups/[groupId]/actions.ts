@@ -138,3 +138,40 @@ export async function leaveGroupAction(
     redirectTo: '/app',
   });
 }
+
+export async function toggleGroupCalculationModeAction(
+  groupId: string,
+  currentMode: 'normal' | 'reduced',
+) {
+  const { user, supabase } = await ensureProfileAndClient();
+
+  const { data: membership, error: membershipError } = await getActiveMembershipRole(
+    supabase,
+    groupId,
+    user.id,
+  );
+
+  if (membershipError || !membership) {
+    throw new Error('Could not verify permissions. You are not an active member of this group.');
+  }
+
+  if (membership.role !== 'owner') {
+    throw new Error('Only the group owner/creator can toggle the calculation mode.');
+  }
+
+  const nextMode = currentMode === 'normal' ? 'reduced' : 'normal';
+
+  const { error } = await supabase
+    .from('groups')
+    .update({ calculation_mode: nextMode })
+    .eq('id', groupId);
+
+  if (error) {
+    throw new Error(`Could not update calculation mode: ${error.message}`);
+  }
+
+  revalidatePath(`/app/groups/${groupId}`);
+  revalidatePath(`/app/groups/${groupId}/settlements/new`);
+
+  return { success: true, mode: nextMode };
+}
