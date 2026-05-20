@@ -5,7 +5,7 @@ import { useActionState, useState } from 'react';
 import { submitAuthAction, type AuthFormState } from './actions';
 import { FormSubmit } from '@/components/form-submit';
 import { useUiLocale } from '@/lib/i18n/client';
-import { tx } from '@/lib/i18n/shared';
+import { tx, translateMessage } from '@/lib/i18n/shared';
 
 const initialState: AuthFormState = {
   error: null,
@@ -86,7 +86,7 @@ export default function LoginPage() {
 
           {state.error ? (
             <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {state.error}
+              {translateMessage(state.error, locale)}
             </p>
           ) : null}
 

@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import { FormSubmit } from '@/components/form-submit';
 import { PageHeader } from '@/components/page-header';
-import { tx, type Locale } from '@/lib/i18n/shared';
+import { translateMessage, tx, type Locale } from '@/lib/i18n/shared';
 import type { FriendProfile, FriendRequestWithProfiles } from '@/lib/friends';
 import { formatDate } from '@/lib/utils';
 import {
@@ -21,35 +21,6 @@ function friendLabel(friend: FriendProfile) {
 
 function friendHandle(friend: FriendProfile) {
   return friend.username ? `@${friend.username}` : friend.email;
-}
-
-function translateFriendMessage(locale: Locale, message: string) {
-  if (locale !== 'es') return message;
-
-  if (message === 'Enter an email or username.') return 'Ingresa un correo o nombre de usuario.';
-  if (message === 'No user found with that email/username.') return 'No se encontró un usuario con ese correo/nombre de usuario.';
-  if (message === 'You cannot add yourself as a friend.') return 'No puedes agregarte a ti mismo como amigo.';
-  if (message === 'You are already friends with this user.') return 'Ya eres amigo de este usuario.';
-  if (message === 'You already sent a friend request to this user.') return 'Ya enviaste una solicitud a este usuario.';
-  if (message === 'This user already sent you a request. Accept it below.') return 'Este usuario ya te envió una solicitud. Acéptala abajo.';
-  if (message === 'Friend request sent.') return 'Solicitud de amistad enviada.';
-  if (message.startsWith('Could not find user by email:')) {
-    return message.replace('Could not find user by email:', 'No se pudo buscar el usuario por correo:');
-  }
-  if (message.startsWith('Could not find user by username:')) {
-    return message.replace('Could not find user by username:', 'No se pudo buscar el usuario por nombre de usuario:');
-  }
-  if (message.startsWith('Could not check friendship status:')) {
-    return message.replace('Could not check friendship status:', 'No se pudo verificar el estado de amistad:');
-  }
-  if (message.startsWith('Could not check pending requests:')) {
-    return message.replace('Could not check pending requests:', 'No se pudieron verificar las solicitudes pendientes:');
-  }
-  if (message.startsWith('Could not send friend request:')) {
-    return message.replace('Could not send friend request:', 'No se pudo enviar la solicitud de amistad:');
-  }
-
-  return message;
 }
 
 export function FriendsClient({
@@ -95,13 +66,13 @@ export function FriendsClient({
 
           {state.error ? (
             <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {translateFriendMessage(locale, state.error)}
+              {translateMessage(state.error, locale)}
             </p>
           ) : null}
 
           {state.success ? (
             <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-              {translateFriendMessage(locale, state.success)}
+              {translateMessage(state.success, locale)}
             </p>
           ) : null}
 

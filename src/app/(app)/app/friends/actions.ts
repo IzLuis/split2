@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { ensureProfileAndClient } from '@/lib/auth';
 import { getFriendPair } from '@/lib/friends';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { getRequestLocale } from '@/lib/i18n/server';
+import { translateMessage, type Locale } from '@/lib/i18n/shared';
 
 export type AddFriendFormState = {
   error: string | null;
@@ -33,12 +35,13 @@ function buildFriendFormState(
     success?: string | null;
     clearIdentifier?: boolean;
   },
+  locale: Locale,
 ): AddFriendFormState {
   const { identifier, error = null, success = null, clearIdentifier = false } = params;
 
   return {
-    error,
-    success,
+    error: error ? translateMessage(error, locale) : null,
+    success: success ? translateMessage(success, locale) : null,
     values: {
       identifier: clearIdentifier ? '' : identifier,
     },
@@ -99,6 +102,7 @@ async function updatePendingRequestStatus(
     expectedUserId: string;
     status: 'declined' | 'canceled';
   },
+  locale: Locale,
 ) {
   const { requestId, supabase, expectedUserColumn, expectedUserId, status } = params;
 
@@ -113,7 +117,7 @@ async function updatePendingRequestStatus(
     .eq('status', 'pending');
 
   if (error) {
-    throw new Error(`Could not ${status} request: ${error.message}`);
+    throw new Error(translateMessage(`Could not ${status} request: ${error.message}`, locale));
   }
 
   revalidateFriends(false);
@@ -123,13 +127,14 @@ export async function sendFriendRequestAction(
   _prevState: AddFriendFormState,
   formData: FormData,
 ): Promise<AddFriendFormState> {
+  const locale = await getRequestLocale();
   const identifier = normalizeIdentifier(formData);
 
   if (!identifier) {
     return buildFriendFormState({
       identifier,
       error: 'Enter an email or username.',
-    });
+    }, locale);
   }
 
   const { user, supabase } = await ensureProfileAndClient();
@@ -137,7 +142,7 @@ export async function sendFriendRequestAction(
 
   const lookup = await findTargetProfileByIdentifier(supabase, normalizedIdentifier);
   if (lookup.errorMessage) {
-    return buildFriendFormState({ identifier, error: lookup.errorMessage });
+    return buildFriendFormState({ identifier, error: lookup.errorMessage }, locale);
   }
 
   const targetProfile = lookup.profile;
@@ -146,14 +151,14 @@ export async function sendFriendRequestAction(
     return buildFriendFormState({
       identifier,
       error: 'No user found with that email/username.',
-    });
+    }, locale);
   }
 
   if (targetProfile.id === user.id) {
     return buildFriendFormState({
       identifier,
       error: 'You cannot add yourself as a friend.',
-    });
+    }, locale);
   }
 
   const pair = getFriendPair(user.id, targetProfile.id);
@@ -168,7 +173,7 @@ export async function sendFriendRequestAction(
     return buildFriendFormState({
       identifier,
       error: `Could not check friendship status: ${existingFriendship.error.message}`,
-    });
+    }, locale);
   }
 
   if (existingFriendship.data) {
@@ -176,7 +181,7 @@ export async function sendFriendRequestAction(
       identifier,
       error: 'You are already friends with this user.',
       clearIdentifier: true,
-    });
+    }, locale);
   }
 
   const { data: pendingRequest, error: pendingError } = await supabase
@@ -193,7 +198,7 @@ export async function sendFriendRequestAction(
     return buildFriendFormState({
       identifier,
       error: `Could not check pending requests: ${pendingError.message}`,
-    });
+    }, locale);
   }
 
   if (pendingRequest) {
@@ -204,7 +209,7 @@ export async function sendFriendRequestAction(
           ? 'You already sent a friend request to this user.'
           : 'This user already sent you a request. Accept it below.',
       clearIdentifier: true,
-    });
+    }, locale);
   }
 
   const { error: insertError } = await supabase.from('friend_requests').insert({
@@ -217,7 +222,7 @@ export async function sendFriendRequestAction(
     return buildFriendFormState({
       identifier,
       error: `Could not send friend request: ${insertError.message}`,
-    });
+    }, locale);
   }
 
   revalidateFriends(false);
@@ -226,10 +231,11 @@ export async function sendFriendRequestAction(
     identifier,
     success: 'Friend request sent.',
     clearIdentifier: true,
-  });
+  }, locale);
 }
 
 export async function acceptFriendRequestAction(requestId: string) {
+  const locale = await getRequestLocale();
   const { user, supabase } = await ensureProfileAndClient();
 
   const { data: updatedRequest, error: requestError } = await supabase
@@ -245,7 +251,7 @@ export async function acceptFriendRequestAction(requestId: string) {
     .single();
 
   if (requestError || !updatedRequest) {
-    throw new Error(`Could not accept request: ${requestError?.message ?? 'Not found.'}`);
+    throw new Error(translateMessage(`Could not accept request: ${requestError?.message ?? 'Not found.'}`, locale));
   }
 
   const pair = getFriendPair(updatedRequest.requester_id, updatedRequest.addressee_id);
@@ -260,13 +266,14 @@ export async function acceptFriendRequestAction(requestId: string) {
   );
 
   if (friendshipError) {
-    throw new Error(`Could not save friendship: ${friendshipError.message}`);
+    throw new Error(translateMessage(`Could not save friendship: ${friendshipError.message}`, locale));
   }
 
   revalidateFriends(true);
 }
 
 export async function declineFriendRequestAction(requestId: string) {
+  const locale = await getRequestLocale();
   const { user, supabase } = await ensureProfileAndClient();
 
   await updatePendingRequestStatus({
@@ -275,10 +282,11 @@ export async function declineFriendRequestAction(requestId: string) {
     expectedUserColumn: 'addressee_id',
     expectedUserId: user.id,
     status: 'declined',
-  });
+  }, locale);
 }
 
 export async function cancelFriendRequestAction(requestId: string) {
+  const locale = await getRequestLocale();
   const { user, supabase } = await ensureProfileAndClient();
 
   await updatePendingRequestStatus({
@@ -287,10 +295,11 @@ export async function cancelFriendRequestAction(requestId: string) {
     expectedUserColumn: 'requester_id',
     expectedUserId: user.id,
     status: 'canceled',
-  });
+  }, locale);
 }
 
 export async function removeFriendAction(friendUserId: string) {
+  const locale = await getRequestLocale();
   const { user, supabase } = await ensureProfileAndClient();
   const pair = getFriendPair(user.id, friendUserId);
 
@@ -301,7 +310,7 @@ export async function removeFriendAction(friendUserId: string) {
     .eq('user_b', pair.user_b);
 
   if (error) {
-    throw new Error(`Could not remove friend: ${error.message}`);
+    throw new Error(translateMessage(`Could not remove friend: ${error.message}`, locale));
   }
 
   revalidateFriends(true);

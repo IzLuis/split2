@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { getAuthEmailRedirectUrl } from '@/lib/app-url';
 import { authSchema } from '@/lib/validation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { getRequestLocale } from '@/lib/i18n/server';
+import { translateMessage } from '@/lib/i18n/shared';
 
 export type AuthFormState = {
   error: string | null;
@@ -13,6 +15,7 @@ export async function submitAuthAction(
   _prevState: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  const locale = await getRequestLocale();
   const validated = authSchema.safeParse({
     email: formData.get('email'),
     password: formData.get('password'),
@@ -21,7 +24,9 @@ export async function submitAuthAction(
   });
 
   if (!validated.success) {
-    return { error: validated.error.issues[0]?.message ?? 'Invalid form input.' };
+    return {
+      error: translateMessage(validated.error.issues[0]?.message ?? 'Invalid form input.', locale),
+    };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -42,7 +47,7 @@ export async function submitAuthAction(
     });
 
     if (error) {
-      return { error: error.message };
+      return { error: translateMessage(error.message, locale) };
     }
 
     redirect('/login?created=1');
@@ -54,8 +59,9 @@ export async function submitAuthAction(
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: translateMessage(error.message, locale) };
   }
 
   redirect('/app');
 }
+

@@ -117,6 +117,14 @@ export function computeShares(
     idx += 1;
   }
 
+  idx = 0;
+  while (remainder < 0 && rawShares.length > 0) {
+    const item = rawShares[rawShares.length - 1 - (idx % rawShares.length)];
+    byUserId.set(item.userId, Math.max(0, (byUserId.get(item.userId) ?? 0) - 1));
+    remainder += 1;
+    idx += 1;
+  }
+
   return {
     error: null,
     shares: participants.map((participant) => {

@@ -7,6 +7,8 @@ import { buildActionResult, type ActionResult } from '@/lib/action-result';
 import { createDummyGroupMembers, parseDummyMemberNames } from '@/lib/group-dummies';
 import { parseInviteEmails, resolveMemberUserIdsByEmail } from '@/lib/group-invitations';
 import { createGroupSchema } from '@/lib/validation';
+import { getRequestLocale } from '@/lib/i18n/server';
+import { translateMessage, type Locale } from '@/lib/i18n/shared';
 
 export type CreateGroupFormValues = {
   name: string;
@@ -23,40 +25,39 @@ export type CreateGroupFormState = ActionResult<CreateGroupFormValues>;
 function isAuthorizationError(error: { message: string; code?: string | null } | null | undefined) {
   if (!error) return false;
   return (
-    error.code === '42501'
-    || error.message.includes('row-level security policy')
-    || error.message.toLowerCase().includes('permission denied')
+    error.code === '42501' ||
+    error.message.includes('row-level security policy') ||
+    error.message.toLowerCase().includes('permission denied')
   );
 }
 
 function toFriendlyWriteError(
   error: { message: string; code?: string | null } | null | undefined,
   fallback: string,
+  locale: Locale,
 ) {
-  if (!error) return fallback;
+  if (!error) return translateMessage(fallback, locale);
   if (isAuthorizationError(error)) {
-    return "You're not authorized to do this.";
+    return translateMessage("You're not authorized to do this.", locale);
   }
-  return error.message || fallback;
+  return translateMessage(error.message || fallback, locale);
 }
 
 function isMissingCreateGroupRpc(errorMessage: string | undefined) {
   const message = errorMessage ?? '';
-  return message.includes('function public.create_group')
-    && message.includes('does not exist');
+  return message.includes('function public.create_group') && message.includes('does not exist');
 }
 
 export async function createGroupAction(
   _prevState: CreateGroupFormState,
   formData: FormData,
 ): Promise<CreateGroupFormState> {
+  const locale = await getRequestLocale();
   const rawValues = {
     name: String(formData.get('name') ?? ''),
     description: String(formData.get('description') ?? ''),
-    defaultCurrency: (String(formData.get('defaultCurrency') ?? 'USD') as 'USD' | 'MXN'),
-    calculationMode: (String(formData.get('calculationMode') ?? 'normal') as
-      | 'normal'
-      | 'reduced'),
+    defaultCurrency: String(formData.get('defaultCurrency') ?? 'USD') as 'USD' | 'MXN',
+    calculationMode: String(formData.get('calculationMode') ?? 'normal') as 'normal' | 'reduced',
     inviteEmails: String(formData.get('inviteEmails') ?? ''),
     dummyMembers: String(formData.get('dummyMembers') ?? ''),
     memberEmails: formData
@@ -75,7 +76,7 @@ export async function createGroupAction(
   if (!validated.success) {
     return buildActionResult({
       success: false,
-      message: validated.error.issues[0]?.message ?? 'Invalid group data.',
+      message: translateMessage(validated.error.issues[0]?.message ?? 'Invalid group data.', locale),
       values: rawValues,
     });
   }
@@ -86,7 +87,7 @@ export async function createGroupAction(
   if (parsedDummyNames.invalid.length > 0) {
     return buildActionResult({
       success: false,
-      message: `Invalid placeholder names: ${parsedDummyNames.invalid.join(', ')}`,
+      message: `${translateMessage('Invalid placeholder names:', locale)} ${parsedDummyNames.invalid.join(', ')}`,
       values: rawValues,
     });
   }
@@ -95,14 +96,12 @@ export async function createGroupAction(
   if (parsedInviteEmails.invalid.length > 0) {
     return buildActionResult({
       success: false,
-      message: `Invalid email(s): ${parsedInviteEmails.invalid.join(', ')}`,
+      message: `${translateMessage('Invalid email(s):', locale)} ${parsedInviteEmails.invalid.join(', ')}`,
       values: rawValues,
     });
   }
 
-  const allTargetEmails = Array.from(
-    new Set([...rawValues.memberEmails, ...parsedInviteEmails.emails]),
-  );
+  const allTargetEmails = Array.from(new Set([...rawValues.memberEmails, ...parsedInviteEmails.emails]));
 
   const memberResolution = await resolveMemberUserIdsByEmail({
     supabase,
@@ -115,7 +114,7 @@ export async function createGroupAction(
   if (memberResolution.error) {
     return buildActionResult({
       success: false,
-      message: memberResolution.error,
+      message: translateMessage(memberResolution.error, locale),
       values: rawValues,
     });
   }
@@ -150,7 +149,7 @@ export async function createGroupAction(
     if (groupError || !createdGroup) {
       return buildActionResult({
         success: false,
-        message: toFriendlyWriteError(groupError, 'Could not create group.'),
+        message: toFriendlyWriteError(groupError, 'Could not create group.', locale),
         values: rawValues,
       });
     }
@@ -159,7 +158,7 @@ export async function createGroupAction(
   } else {
     return buildActionResult({
       success: false,
-      message: toFriendlyWriteError(rpcResult.error, 'Could not create group.'),
+      message: toFriendlyWriteError(rpcResult.error, 'Could not create group.', locale),
       values: rawValues,
     });
   }
@@ -176,7 +175,7 @@ export async function createGroupAction(
     if (ownerMembershipError) {
       return buildActionResult({
         success: false,
-        message: toFriendlyWriteError(ownerMembershipError, 'Could not add owner to group.'),
+        message: toFriendlyWriteError(ownerMembershipError, 'Could not add owner to group.', locale),
         values: rawValues,
       });
     }
@@ -199,14 +198,12 @@ export async function createGroupAction(
     }));
 
   if (memberRows.length > 0) {
-    const { error: memberInsertError } = await supabase
-      .from('group_members')
-      .insert(memberRows);
+    const { error: memberInsertError } = await supabase.from('group_members').insert(memberRows);
 
     if (memberInsertError) {
       return buildActionResult({
         success: false,
-        message: toFriendlyWriteError(memberInsertError, 'Could not add members.'),
+        message: toFriendlyWriteError(memberInsertError, 'Could not add members.', locale),
         values: rawValues,
       });
     }
@@ -221,7 +218,7 @@ export async function createGroupAction(
   if (dummyResult.error) {
     return buildActionResult({
       success: false,
-      message: dummyResult.error,
+      message: translateMessage(dummyResult.error, locale),
       values: rawValues,
     });
   }
@@ -229,7 +226,7 @@ export async function createGroupAction(
   revalidatePath('/app');
   return buildActionResult({
     success: true,
-    message: 'Group created successfully.',
+    message: translateMessage('Group created successfully.', locale),
     values: rawValues,
     redirectTo: `/app/groups/${groupId}`,
   });

@@ -7,7 +7,8 @@ import { computeShares } from '@/lib/domain/splits';
 import { applyEvenFeeToShares, applyTipToShares, parseTipPercentage } from '@/lib/domain/tips';
 import { resolveExpenseEventForSave } from '@/lib/expense-events';
 import { getGroupMembers } from '@/lib/group-data';
-import { resolveLocale, tx, type Locale } from '@/lib/i18n/shared';
+import { getRequestLocale } from '@/lib/i18n/server';
+import { translateMessage, resolveLocale, type Locale } from '@/lib/i18n/shared';
 import {
   assignAllItemsToAllMembers,
   emptyItemizedFormItem,
@@ -56,73 +57,12 @@ export type CreateExpenseFormState = {
 
 export type CreateExpenseActionState = ActionResult<CreateExpenseFormState>;
 
-function translateExpenseMessage(locale: Locale, message: string) {
-  const normalized = message.trim();
-  const issuePatterns: Array<{ pattern: RegExp; translate: (match: RegExpExecArray) => string }> = [
-    {
-      pattern: /^Item (\d+): name is required\.$/,
-      translate: (match) => tx(locale, normalized, `Artículo ${match[1]}: el nombre es obligatorio.`),
-    },
-    {
-      pattern: /^Item (\d+): unit price must be greater than 0\.$/,
-      translate: (match) => tx(locale, normalized, `Artículo ${match[1]}: el precio unitario debe ser mayor a 0.`),
-    },
-    {
-      pattern: /^Item (\d+): quantity must be a whole number greater than 0\.$/,
-      translate: (match) => tx(locale, normalized, `Artículo ${match[1]}: la cantidad debe ser un entero mayor a 0.`),
-    },
-    {
-      pattern: /^Item (\d+): one assignee is not in this group\.$/,
-      translate: (match) => tx(locale, normalized, `Artículo ${match[1]}: uno de los asignados no pertenece al grupo.`),
-    },
-    {
-      pattern: /^Item (\d+): non-shared items can only have one assignee\.$/,
-      translate: (match) => tx(locale, normalized, `Artículo ${match[1]}: los artículos no compartidos solo permiten un asignado.`),
-    },
-  ];
-
-  for (const issuePattern of issuePatterns) {
-    const match = issuePattern.pattern.exec(normalized);
-    if (match) {
-      return issuePattern.translate(match);
-    }
-  }
-
-  const dictionary: Record<string, string> = {
-    'Request failed.': 'La solicitud falló.',
-    "You're not authorized to do this.": 'No estás autorizado para hacer esto.',
-    'Invalid expense form.': 'Formulario de gasto inválido.',
-    'Title must be at least 2 characters.': 'El título debe tener al menos 2 caracteres.',
-    'Amount is required.': 'El monto es obligatorio.',
-    'Use a 3-letter currency code.': 'Usa un código de moneda de 3 letras.',
-    'Date is required.': 'La fecha es obligatoria.',
-    'Paid by is required.': 'Quien pagó es obligatorio.',
-    'Tip percentage must be 0 or greater.': 'La propina % debe ser 0 o mayor.',
-    'Tip percentage is too large.': 'La propina % es demasiado grande.',
-    'Delivery fee must be 0 or greater.': 'El cargo de envío debe ser 0 o mayor.',
-    'Payer must be a group member.': 'Quien pagó debe pertenecer al grupo.',
-    'Select at least one participant for equal itemized split.': 'Selecciona al menos un participante para la división igual itemizada.',
-    'Could not compute itemized shares.': 'No se pudo calcular la división del gasto itemizado.',
-    'Expense created successfully.': 'Gasto creado correctamente.',
-    'Subtotal amount must be greater than 0.': 'El monto subtotal debe ser mayor a 0.',
-    'Select at least one participant.': 'Selecciona al menos un participante.',
-    'At least one participant is required.': 'Se requiere al menos un participante.',
-    'Every participant must have a valid custom amount.': 'Cada participante debe tener un monto personalizado válido.',
-    'Custom amounts must add up to the total amount.': 'Los montos personalizados deben sumar el total.',
-    'Every participant must have a valid percentage.': 'Cada participante debe tener un porcentaje válido.',
-    'Percentages must add up to 100.': 'Los porcentajes deben sumar 100.',
-    'Add at least one line item for an itemized expense.': 'Agrega al menos un artículo para un gasto itemizado.',
-  };
-
-  return locale === 'es' ? (dictionary[normalized] ?? normalized) : normalized;
-}
-
 function toFriendlyWriteError(
   error: { message: string; code?: string | null } | null | undefined,
   locale: Locale,
 ) {
   if (!error) {
-    return translateExpenseMessage(locale, 'Request failed.');
+    return translateMessage('Request failed.', locale);
   }
 
   if (
@@ -130,10 +70,10 @@ function toFriendlyWriteError(
     || error.message.includes('row-level security policy')
     || error.message.toLowerCase().includes('permission denied')
   ) {
-    return translateExpenseMessage(locale, "You're not authorized to do this.");
+    return translateMessage("You're not authorized to do this.", locale);
   }
 
-  return translateExpenseMessage(locale, error.message);
+  return translateMessage(error.message, locale);
 }
 
 function toFriendlyWriteErrorMessage(message: string, locale: Locale) {
@@ -141,9 +81,9 @@ function toFriendlyWriteErrorMessage(message: string, locale: Locale) {
     message.includes('row-level security policy')
     || message.toLowerCase().includes('permission denied')
   ) {
-    return translateExpenseMessage(locale, "You're not authorized to do this.");
+    return translateMessage("You're not authorized to do this.", locale);
   }
-  return translateExpenseMessage(locale, message);
+  return translateMessage(message, locale);
 }
 
 function getRawValues(formData: FormData): CreateExpenseFormState {
@@ -204,7 +144,9 @@ export async function createExpenseAction(
   _prevState: CreateExpenseActionState,
   formData: FormData,
 ): Promise<CreateExpenseActionState> {
-  const locale = resolveLocale(String(formData.get('locale') ?? 'en'));
+  const requestLocale = await getRequestLocale();
+  const formLocale = formData.get('locale');
+  const locale = formLocale ? resolveLocale(String(formLocale)) : requestLocale;
   const rawValues = getRawValues(formData);
 
   const validated = createExpenseSchema.safeParse({
@@ -223,9 +165,9 @@ export async function createExpenseAction(
   if (!validated.success) {
     return buildActionResult({
       success: false,
-      message: translateExpenseMessage(
-        locale,
+      message: translateMessage(
         validated.error.issues[0]?.message ?? 'Invalid expense form.',
+        locale,
       ),
       values: rawValues,
     });
@@ -238,7 +180,7 @@ export async function createExpenseAction(
   if (tipParsed.error) {
     return buildActionResult({
       success: false,
-      message: translateExpenseMessage(locale, tipParsed.error),
+      message: translateMessage(tipParsed.error, locale),
       values: rawValues,
     });
   }
@@ -247,7 +189,7 @@ export async function createExpenseAction(
   if (deliveryFeeCents === null) {
     return buildActionResult({
       success: false,
-      message: translateExpenseMessage(locale, 'Delivery fee must be 0 or greater.'),
+      message: translateMessage('Delivery fee must be 0 or greater.', locale),
       values: rawValues,
     });
   }
@@ -258,7 +200,7 @@ export async function createExpenseAction(
   if (!memberIds.has(validated.data.paidBy)) {
     return buildActionResult({
       success: false,
-      message: translateExpenseMessage(locale, 'Payer must be a group member.'),
+      message: translateMessage('Payer must be a group member.', locale),
       values: rawValues,
     });
   }
@@ -283,7 +225,7 @@ export async function createExpenseAction(
     if (normalized.error) {
       return buildActionResult({
         success: false,
-        message: translateExpenseMessage(locale, normalized.error),
+        message: translateMessage(normalized.error, locale),
         values: rawValues,
       });
     }
@@ -298,9 +240,9 @@ export async function createExpenseAction(
     if (rawValues.itemizedEqualSplit && normalizedItems.some((item) => item.assigneeUserIds.length === 0)) {
       return buildActionResult({
         success: false,
-        message: translateExpenseMessage(
-          locale,
+        message: translateMessage(
           'Select at least one participant for equal itemized split.',
+          locale,
         ),
         values: rawValues,
       });
@@ -314,9 +256,9 @@ export async function createExpenseAction(
     if (computed.error || !computed.summary) {
       return buildActionResult({
         success: false,
-        message: translateExpenseMessage(
-          locale,
+        message: translateMessage(
           computed.error ?? 'Could not compute itemized shares.',
+          locale,
         ),
         values: rawValues,
       });
@@ -390,7 +332,7 @@ export async function createExpenseAction(
     revalidatePath(`/app/groups/${groupId}`);
     return buildActionResult({
       success: true,
-      message: translateExpenseMessage(locale, 'Expense created successfully.'),
+      message: translateMessage('Expense created successfully.', locale),
       values: rawValues,
       redirectTo: `/app/groups/${groupId}`,
     });
@@ -400,7 +342,7 @@ export async function createExpenseAction(
   if (!subtotalAmountCents) {
     return buildActionResult({
       success: false,
-      message: translateExpenseMessage(locale, 'Subtotal amount must be greater than 0.'),
+      message: translateMessage('Subtotal amount must be greater than 0.', locale),
       values: rawValues,
     });
   }
@@ -424,7 +366,7 @@ export async function createExpenseAction(
   if (participants.length === 0) {
     return buildActionResult({
       success: false,
-      message: translateExpenseMessage(locale, 'Select at least one participant.'),
+      message: translateMessage('Select at least one participant.', locale),
       values: rawValues,
     });
   }
@@ -438,7 +380,7 @@ export async function createExpenseAction(
   if (shareError) {
     return buildActionResult({
       success: false,
-      message: translateExpenseMessage(locale, shareError),
+      message: translateMessage(shareError, locale),
       values: rawValues,
     });
   }
@@ -507,7 +449,7 @@ export async function createExpenseAction(
   revalidatePath(`/app/groups/${groupId}`);
   return buildActionResult({
     success: true,
-    message: translateExpenseMessage(locale, 'Expense created successfully.'),
+    message: translateMessage('Expense created successfully.', locale),
     values: rawValues,
     redirectTo: `/app/groups/${groupId}`,
   });

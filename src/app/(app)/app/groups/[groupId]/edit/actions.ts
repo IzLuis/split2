@@ -12,6 +12,8 @@ import {
 } from '@/lib/group-dummies';
 import { parseInviteEmails, resolveMemberUserIdsByEmail } from '@/lib/group-invitations';
 import { createGroupSchema } from '@/lib/validation';
+import { getRequestLocale } from '@/lib/i18n/server';
+import { translateMessage } from '@/lib/i18n/shared';
 
 export type EditGroupFormValues = {
   name: string;
@@ -38,6 +40,7 @@ export async function updateGroupAction(
   _prevState: EditGroupFormState,
   formData: FormData,
 ): Promise<EditGroupFormState> {
+  const locale = await getRequestLocale();
   const rawValues: EditGroupFormValues = {
     name: String(formData.get('name') ?? ''),
     description: String(formData.get('description') ?? ''),
@@ -61,7 +64,7 @@ export async function updateGroupAction(
   if (!validated.success) {
     return buildActionResult({
       success: false,
-      message: validated.error.issues[0]?.message ?? 'Invalid group data.',
+      message: translateMessage(validated.error.issues[0]?.message ?? 'Invalid group data.', locale),
       values: rawValues,
     });
   }
@@ -72,7 +75,7 @@ export async function updateGroupAction(
   if (parsedDummyNames.invalid.length > 0) {
     return buildActionResult({
       success: false,
-      message: `Invalid placeholder names: ${parsedDummyNames.invalid.join(', ')}`,
+      message: `${translateMessage('Invalid placeholder names:', locale)} ${parsedDummyNames.invalid.join(', ')}`,
       values: rawValues,
     });
   }
@@ -89,7 +92,7 @@ export async function updateGroupAction(
   if (parsedInviteEmails.invalid.length > 0) {
     return buildActionResult({
       success: false,
-      message: `Invalid email(s): ${parsedInviteEmails.invalid.join(', ')}`,
+      message: `${translateMessage('Invalid email(s):', locale)} ${parsedInviteEmails.invalid.join(', ')}`,
       values: rawValues,
     });
   }
@@ -109,7 +112,7 @@ export async function updateGroupAction(
   if (memberResolution.error) {
     return buildActionResult({
       success: false,
-      message: memberResolution.error,
+      message: translateMessage(memberResolution.error, locale),
       values: rawValues,
     });
   }
@@ -127,7 +130,7 @@ export async function updateGroupAction(
   if (groupUpdateError) {
     return buildActionResult({
       success: false,
-      message: groupUpdateError.message,
+      message: translateMessage(groupUpdateError.message, locale),
       values: rawValues,
     });
   }
@@ -187,7 +190,7 @@ export async function updateGroupAction(
   if (membersError) {
     return buildActionResult({
       success: false,
-      message: membersError.message,
+      message: translateMessage(membersError.message, locale),
       values: rawValues,
     });
   }
@@ -202,7 +205,7 @@ export async function updateGroupAction(
     if (replaced.error) {
       return buildActionResult({
         success: false,
-        message: replaced.error,
+        message: translateMessage(replaced.error, locale),
         values: rawValues,
       });
     }
@@ -258,7 +261,7 @@ export async function updateGroupAction(
     if (membersError) {
       return buildActionResult({
         success: false,
-        message: membersError.message,
+        message: translateMessage(membersError.message, locale),
         values: rawValues,
       });
     }
@@ -282,7 +285,7 @@ export async function updateGroupAction(
       if (deleteError) {
         return buildActionResult({
           success: false,
-          message: deleteError.message,
+          message: translateMessage(deleteError.message, locale),
           values: rawValues,
         });
       }
@@ -315,7 +318,7 @@ export async function updateGroupAction(
     if (insertError) {
       return buildActionResult({
         success: false,
-        message: insertError.message,
+        message: translateMessage(insertError.message, locale),
         values: rawValues,
       });
     }
@@ -330,7 +333,7 @@ export async function updateGroupAction(
   if (dummyResult.error) {
     return buildActionResult({
       success: false,
-      message: dummyResult.error,
+      message: translateMessage(dummyResult.error, locale),
       values: rawValues,
     });
   }
@@ -349,13 +352,14 @@ export async function updateGroupAction(
 
   return buildActionResult({
     success: true,
-    message: statusMessage,
+    message: translateMessage(statusMessage, locale),
     values: { ...rawValues, inviteEmails: '', dummyMembers: '' },
     redirectTo: `/app/groups/${groupId}`,
   });
 }
 
 export async function deleteGroupAction(groupId: string) {
+  const locale = await getRequestLocale();
   const { user, supabase } = await ensureProfileAndClient();
   let { data: ownerMembership, error: ownerCheckError } = await supabase
     .from('group_members')
@@ -377,11 +381,11 @@ export async function deleteGroupAction(groupId: string) {
   }
 
   if (ownerCheckError) {
-    throw new Error(`Could not verify group ownership: ${ownerCheckError.message}`);
+    throw new Error(translateMessage(`Could not verify group ownership: ${ownerCheckError.message}`, locale));
   }
 
   if (!ownerMembership || ownerMembership.role !== 'owner') {
-    throw new Error('Only the group owner can delete this group.');
+    throw new Error(translateMessage('Only the group owner can delete this group.', locale));
   }
 
   const { error: expensesDeleteError } = await supabase
@@ -390,7 +394,7 @@ export async function deleteGroupAction(groupId: string) {
     .eq('group_id', groupId);
 
   if (expensesDeleteError) {
-    throw new Error(`Could not delete group expenses: ${expensesDeleteError.message}`);
+    throw new Error(translateMessage(`Could not delete group expenses: ${expensesDeleteError.message}`, locale));
   }
 
   const { error } = await supabase
@@ -399,7 +403,7 @@ export async function deleteGroupAction(groupId: string) {
     .eq('id', groupId);
 
   if (error) {
-    throw new Error(`Could not delete group: ${error.message}`);
+    throw new Error(translateMessage(`Could not delete group: ${error.message}`, locale));
   }
 
   revalidatePath('/app');
