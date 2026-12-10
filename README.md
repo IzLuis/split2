@@ -4,7 +4,7 @@ Simple Splitwise-like app for personal/shared expenses, built for a strong, main
 
 ## Stack
 - Frontend: Next.js App Router + TypeScript
-- UI: Tailwind CSS
+- UI: Tailwind CSS v4 + [BoardUI](https://www.boardui.com) components (source-owned under `src/components/base`, tokens in `src/styles`)
 - Backend/Auth/DB: Supabase + PostgreSQL + Supabase Auth
 - Deployment target: Vercel
 

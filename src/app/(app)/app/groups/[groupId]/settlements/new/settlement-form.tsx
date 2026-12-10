@@ -4,6 +4,16 @@ import { useActionState, useMemo } from 'react';
 import { useActionToast } from '@/components/action-toast';
 import { FormSubmit } from '@/components/form-submit';
 import { PageHeader } from '@/components/page-header';
+import {
+  RiArrowRightLine,
+  RiCheckDoubleLine,
+  RiCheckLine,
+  RiExchangeDollarLine,
+  RiWallet3Line,
+} from '@remixicon/react';
+import { Chip } from '@/components/base/badges/chip';
+import { Field, SelectInput, TextInput } from '@/components/ui/form-controls';
+import { Alert, Card, CardHeader } from '@/components/ui/surface';
 import { tx, type Locale } from '@/lib/i18n/shared';
 import type { GroupMember } from '@/lib/types';
 import { formatCurrency, formatMemberLabel } from '@/lib/utils';
@@ -60,138 +70,106 @@ export function NewSettlementForm({
   );
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <PageHeader
         backHref={`/app/groups/${groupId}`}
         backLabel={tx(locale, 'Back to group', 'Volver al grupo')}
         title={tx(locale, 'Record settlement', 'Registrar pago')}
       />
 
-      <form action={action} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <form action={action} className="flex flex-col gap-6">
         <input type="hidden" name="groupId" value={groupId} />
         <input type="hidden" name="locale" value={locale} />
 
-        <section className="space-y-2 rounded-md border border-slate-200 bg-slate-50/80 p-3">
-          <p className="text-sm font-medium text-slate-700">
-            {tx(locale, 'Your current debts', 'Tus deudas actuales')}
-          </p>
+        <Card className="flex flex-col gap-3">
+          <CardHeader icon={RiWallet3Line} title={tx(locale, 'Your current debts', 'Tus deudas actuales')} />
           {debtReminders.length === 0 ? (
-            <p className="text-sm text-slate-600">
-              {tx(
-                locale,
-                'You do not currently owe anyone in this group.',
-                'Actualmente no le debes a nadie en este grupo.',
-              )}
-            </p>
+            <div className="flex items-center gap-2.5 rounded-2xl bg-background-secondary-default px-4 py-3">
+              <RiCheckDoubleLine className="size-5 text-status-lime-text" aria-hidden />
+              <p className="text-body-regular text-text-secondary">
+                {tx(
+                  locale,
+                  'You do not currently owe anyone in this group.',
+                  'Actualmente no le debes a nadie en este grupo.',
+                )}
+              </p>
+            </div>
           ) : (
-            <ul className="space-y-1 text-sm text-slate-700">
+            <ul className="flex flex-col gap-2">
               {debtReminders.map((debt) => {
                 const receiver = members.find((member) => member.user_id === debt.receiverUserId);
                 return (
-                  <li key={debt.receiverUserId}>
-                    {tx(locale, 'You owe', 'Debes a')}{' '}
-                    <span className="font-medium">{formatMemberLabel(receiver?.profiles ?? null, locale)}</span>{' '}
-                    <span className="font-medium">{formatCurrency(debt.amountCents, defaultCurrency)}</span>
+                  <li
+                    key={debt.receiverUserId}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-background-secondary-default px-4 py-3"
+                  >
+                    <span className="text-body-regular text-text-secondary">
+                      {tx(locale, 'You owe', 'Debes a')}{' '}
+                      <span className="text-body-semibold text-text-primary">{formatMemberLabel(receiver?.profiles ?? null, locale)}</span>
+                    </span>
+                    <Chip color="rose" className="tabular-nums">{formatCurrency(debt.amountCents, defaultCurrency)}</Chip>
                   </li>
                 );
               })}
             </ul>
           )}
-        </section>
+        </Card>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Amount', 'Monto')}</span>
-            <input
-              required
-              name="amount"
-              defaultValue={defaultAmountValue}
-              type="number"
-              min="0.01"
-              step="0.01"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
-            />
-          </label>
+        <Card className="flex flex-col gap-4">
+          <CardHeader icon={RiExchangeDollarLine} title={tx(locale, 'Payment', 'Pago')} />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label={tx(locale, 'Amount', 'Monto')}>
+              <TextInput required name="amount" defaultValue={defaultAmountValue} type="number" min="0.01" step="0.01" inputMode="decimal" />
+            </Field>
 
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Currency', 'Moneda')}</span>
-            <select
-              name="currency"
-              defaultValue={state.values.currency || defaultCurrency}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 uppercase outline-none ring-slate-300 focus:ring"
-            >
-              <option value="MXN">MXN</option>
-              <option value="USD">USD</option>
-            </select>
-          </label>
+            <Field label={tx(locale, 'Currency', 'Moneda')}>
+              <SelectInput name="currency" defaultValue={state.values.currency || defaultCurrency}>
+                <option value="MXN">MXN</option>
+                <option value="USD">USD</option>
+              </SelectInput>
+            </Field>
 
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Date', 'Fecha')}</span>
-            <input
-              required
-              name="settledOn"
-              type="date"
-              defaultValue={today}
-              lang="es-MX"
-              title="DD/MM/YYYY"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
-            />
-          </label>
+            <Field label={tx(locale, 'Date', 'Fecha')}>
+              <TextInput required name="settledOn" type="date" defaultValue={today} lang="es-MX" title="DD/MM/YYYY" />
+            </Field>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
+            <Field label={tx(locale, 'Who paid', 'Quién pagó')}>
+              <SelectInput required name="payerId" defaultValue={defaultPayerId}>
+                {members.map((member) => (
+                  <option key={member.user_id} value={member.user_id}>
+                    {formatMemberLabel(member.profiles, locale)}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+
+            <RiArrowRightLine aria-hidden className="mb-2 hidden size-5 text-foreground-icon-tertiary sm:block rtl:-scale-x-100" />
+
+            <Field label={tx(locale, 'Who received', 'Quién recibió')}>
+              <SelectInput required name="receiverId" defaultValue={defaultReceiverId}>
+                {members.map((member) => (
+                  <option key={member.user_id} value={member.user_id}>
+                    {formatMemberLabel(member.profiles, locale)}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+          </div>
+
+          <Field label={tx(locale, 'Note (optional)', 'Nota (opcional)')}>
+            <TextInput name="note" defaultValue={state.values.note} placeholder={tx(locale, 'Cash transfer', 'Transferencia')} />
+          </Field>
+        </Card>
+
+        {!state.success && state.message ? <Alert tone="error">{state.message}</Alert> : null}
+
+        <div className="flex justify-end">
+          <FormSubmit leadingIcon={RiCheckLine} pendingText={tx(locale, 'Saving settlement...', 'Guardando pago...')}>
+            {tx(locale, 'Save settlement', 'Guardar pago')}
+          </FormSubmit>
         </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Who paid', 'Quién pagó')}</span>
-            <select
-              required
-              name="payerId"
-              defaultValue={defaultPayerId}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
-            >
-              {members.map((member) => (
-                <option key={member.user_id} value={member.user_id}>
-                  {formatMemberLabel(member.profiles, locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Who received', 'Quién recibió')}</span>
-            <select
-              required
-              name="receiverId"
-              defaultValue={defaultReceiverId}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
-            >
-              {members.map((member) => (
-                <option key={member.user_id} value={member.user_id}>
-                  {formatMemberLabel(member.profiles, locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">{tx(locale, 'Note (optional)', 'Nota (opcional)')}</span>
-          <input
-            name="note"
-            defaultValue={state.values.note}
-            placeholder={tx(locale, 'Cash transfer', 'Transferencia')}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
-          />
-        </label>
-
-        {!state.success && state.message ? (
-          <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {state.message}
-          </p>
-        ) : null}
-
-        <FormSubmit pendingText={tx(locale, 'Saving settlement...', 'Guardando pago...')}>
-          {tx(locale, 'Save settlement', 'Guardar pago')}
-        </FormSubmit>
       </form>
     </div>
   );

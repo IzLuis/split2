@@ -5,6 +5,17 @@ import { useActionState } from 'react';
 import { useActionToast } from '@/components/action-toast';
 import { FormSubmit } from '@/components/form-submit';
 import { PageHeader } from '@/components/page-header';
+import { RiCheckLine, RiInformationLine, RiUserAddLine } from '@remixicon/react';
+import {
+  CheckboxRow,
+  Field,
+  fieldLabelClassName,
+  SelectInput,
+  TextArea,
+  TextInput,
+} from '@/components/ui/form-controls';
+import { Alert, Card, CardHeader } from '@/components/ui/surface';
+import { cx } from '@/utils/cx';
 import type { FriendProfile } from '@/lib/friends';
 import { tx, type Locale } from '@/lib/i18n/shared';
 import { createGroupAction, type CreateGroupFormState } from './actions';
@@ -35,7 +46,7 @@ export function NewGroupForm({
   useActionToast(state);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <PageHeader
         backHref="/app"
         backLabel={tx(locale, 'Back to dashboard', 'Volver al panel')}
@@ -43,140 +54,120 @@ export function NewGroupForm({
         description={tx(locale, 'Create your group and select who is part of it.', 'Crea tu grupo y selecciona quién forma parte de él.')}
       />
 
-      <form action={action} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">{tx(locale, 'Group name', 'Nombre del grupo')}</span>
-          <input
-            required
-            name="name"
-            defaultValue={state.values.name}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
-            placeholder={tx(locale, 'Cancun Trip', 'Viaje a Cancún')}
+      <form action={action} className="flex flex-col gap-6">
+        <Card className="flex flex-col gap-4">
+          <CardHeader icon={RiInformationLine} title={tx(locale, 'Details', 'Detalles')} />
+          <Field label={tx(locale, 'Group name', 'Nombre del grupo')}>
+            <TextInput
+              required
+              name="name"
+              defaultValue={state.values.name}
+              placeholder={tx(locale, 'Cancun Trip', 'Viaje a Cancún')}
+            />
+          </Field>
+
+          <Field label={tx(locale, 'Description (optional)', 'Descripción (opcional)')}>
+            <TextArea
+              name="description"
+              defaultValue={state.values.description}
+              placeholder={tx(locale, 'Spring break expenses', 'Gastos de vacaciones')}
+            />
+          </Field>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={tx(locale, 'Default currency', 'Moneda predeterminada')}>
+              <SelectInput name="defaultCurrency" defaultValue={state.values.defaultCurrency}>
+                <option value="USD">USD</option>
+                <option value="MXN">MXN</option>
+              </SelectInput>
+            </Field>
+
+            <Field label={tx(locale, 'Calculation mode', 'Modo de cálculo')}>
+              <SelectInput name="calculationMode" defaultValue={state.values.calculationMode}>
+                <option value="normal">{tx(locale, 'Normal', 'Normal')}</option>
+                <option value="reduced">{tx(locale, 'Reduced transfers', 'Transferencias reducidas')}</option>
+              </SelectInput>
+            </Field>
+          </div>
+        </Card>
+
+        <Card className="flex flex-col gap-4">
+          <CardHeader
+            icon={RiUserAddLine}
+            title={tx(locale, 'People', 'Personas')}
+            description={tx(locale, 'Pick friends, invite by email or add placeholders.', 'Elige amigos, invita por correo o agrega temporales.')}
           />
-        </label>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">{tx(locale, 'Description (optional)', 'Descripción (opcional)')}</span>
-          <textarea
-            name="description"
-            defaultValue={state.values.description}
-            className="min-h-20 w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
-            placeholder={tx(locale, 'Spring break expenses', 'Gastos de vacaciones')}
-          />
-        </label>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Default currency', 'Moneda predeterminada')}</span>
-            <select
-              name="defaultCurrency"
-              defaultValue={state.values.defaultCurrency}
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
-            >
-              <option value="USD">USD</option>
-              <option value="MXN">MXN</option>
-            </select>
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Calculation mode', 'Modo de cálculo')}</span>
-            <select
-              name="calculationMode"
-              defaultValue={state.values.calculationMode}
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
-            >
-              <option value="normal">{tx(locale, 'Normal', 'Normal')}</option>
-              <option value="reduced">{tx(locale, 'Reduced transfers', 'Transferencias reducidas')}</option>
-            </select>
-          </label>
-        </div>
-
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-slate-700">{tx(locale, 'Invite friends', 'Invitar amigos')}</legend>
-          <div className="max-h-56 space-y-2 overflow-y-auto rounded-md border border-slate-200 p-3">
+          <fieldset className="flex flex-col gap-2">
+            <legend className={cx(fieldLabelClassName, 'mb-2')}>{tx(locale, 'Invite friends', 'Invitar amigos')}</legend>
             {availableProfiles.length === 0 ? (
-              <p className="text-sm text-slate-500">
+              <p className="rounded-2xl bg-background-secondary-default px-4 py-3 text-body-regular text-text-secondary">
                 {tx(locale, 'No friends yet. Add friends from the', 'Aún no tienes amigos. Agrégalos desde')}{' '}
-                <Link href="/app/friends" className="underline">
+                <Link href="/app/friends" className="text-text-primary underline underline-offset-2">
                   {tx(locale, 'Friends page', 'la página de Amigos')}
                 </Link>{' '}
                 {tx(locale, 'first.', 'primero.')}
               </p>
             ) : (
-              availableProfiles.map((profile) => {
-                const checked = state.values.memberEmails.includes(profile.email.toLowerCase());
-                const label = profile.full_name?.trim() || profile.username?.trim() || profile.email;
-                return (
-                  <label key={profile.email} className="flex items-center gap-2 text-sm text-slate-700">
-                    <input
-                      type="checkbox"
+              <div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
+                {availableProfiles.map((profile) => {
+                  const checked = state.values.memberEmails.includes(profile.email.toLowerCase());
+                  const label = profile.full_name?.trim() || profile.username?.trim() || profile.email;
+                  return (
+                    <CheckboxRow
+                      key={profile.email}
+                      variant="card"
                       name="memberEmails"
                       value={profile.email}
                       defaultChecked={checked}
-                    />
-                    {label}
-                  </label>
-                );
-              })
+                      description={label !== profile.email ? profile.email : undefined}
+                    >
+                      {label}
+                    </CheckboxRow>
+                  );
+                })}
+              </div>
             )}
-          </div>
-        </fieldset>
+          </fieldset>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">
-            {tx(locale, 'Invite by email (optional)', 'Invitar por correo (opcional)')}
-          </span>
-          <textarea
-            name="inviteEmails"
-            defaultValue={state.values.inviteEmails}
-            className="min-h-20 w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
-            placeholder={tx(
-              locale,
-              'friend1@email.com, friend2@email.com',
-              'amigo1@email.com, amigo2@email.com',
-            )}
-          />
-          <p className="text-xs text-slate-500">
-            {tx(
+          <Field
+            label={tx(locale, 'Invite by email (optional)', 'Invitar por correo (opcional)')}
+            hint={tx(
               locale,
               'If an email does not have an account yet, we will send an invite and mark that member as pending.',
               'Si un correo aún no tiene cuenta, enviaremos una invitación y el miembro quedará como pendiente.',
             )}
-          </p>
-        </label>
+          >
+            <TextArea
+              name="inviteEmails"
+              defaultValue={state.values.inviteEmails}
+              placeholder={tx(locale, 'friend1@email.com, friend2@email.com', 'amigo1@email.com, amigo2@email.com')}
+            />
+          </Field>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">
-            {tx(locale, 'Placeholder members (optional)', 'Miembros temporales (opcional)')}
-          </span>
-          <textarea
-            name="dummyMembers"
-            defaultValue={state.values.dummyMembers}
-            className="min-h-20 w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
-            placeholder={tx(
-              locale,
-              'Alex without app, Cousin Paco',
-              'Alex sin app, Primo Paco',
-            )}
-          />
-          <p className="text-xs text-slate-500">
-            {tx(
+          <Field
+            label={tx(locale, 'Placeholder members (optional)', 'Miembros temporales (opcional)')}
+            hint={tx(
               locale,
               'Add people without an account yet. You can replace placeholders with real users later.',
               'Agrega personas sin cuenta todavía. Luego podrás reemplazar los temporales por usuarios reales.',
             )}
-          </p>
-        </label>
+          >
+            <TextArea
+              name="dummyMembers"
+              defaultValue={state.values.dummyMembers}
+              placeholder={tx(locale, 'Alex without app, Cousin Paco', 'Alex sin app, Primo Paco')}
+            />
+          </Field>
+        </Card>
 
-        {!state.success && state.message ? (
-          <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {state.message}
-          </p>
-        ) : null}
+        {!state.success && state.message ? <Alert tone="error">{state.message}</Alert> : null}
 
-        <FormSubmit pendingText={tx(locale, 'Creating group...', 'Creando grupo...')}>
-          {tx(locale, 'Create group', 'Crear grupo')}
-        </FormSubmit>
+        <div className="flex justify-end">
+          <FormSubmit leadingIcon={RiCheckLine} pendingText={tx(locale, 'Creating group...', 'Creando grupo...')}>
+            {tx(locale, 'Create group', 'Crear grupo')}
+          </FormSubmit>
+        </div>
       </form>
     </div>
   );

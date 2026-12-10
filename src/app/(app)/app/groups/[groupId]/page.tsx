@@ -1,4 +1,24 @@
 import Link from 'next/link';
+import {
+  RiAddLine,
+  RiArrowDownSLine,
+  RiCalendarEventLine,
+  RiDeleteBinLine,
+  RiExchangeDollarLine,
+  RiFileList3Line,
+  RiGroupLine,
+  RiReceiptLine,
+  RiSettings3Line,
+  RiTeamLine,
+} from '@remixicon/react';
+import { Avatar } from '@/components/base/avatar/avatar';
+import { Chip } from '@/components/base/badges/chip';
+import { Counter } from '@/components/base/badges/counter';
+import { Button } from '@/components/base/buttons/button';
+import { PageHeader } from '@/components/page-header';
+import { LinkButton } from '@/components/ui/link-button';
+import { Card, CardHeader, EmptyState, EventTag } from '@/components/ui/surface';
+import { cx } from '@/utils/cx';
 import { ensureProfileAndClient } from '@/lib/auth';
 import {
   getGroup,
@@ -129,68 +149,42 @@ export default async function GroupDetailPage({
   })();
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <Link
-            href="/app"
-            className="inline-flex min-h-10 items-center rounded-md px-3 text-base font-medium text-slate-700 underline-offset-4 transition hover:bg-slate-100 hover:underline"
-          >
-            {tx(locale, 'Back to dashboard', 'Volver al panel')}
-          </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-slate-900">{group.name}</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {group.description || tx(locale, 'No description', 'Sin descripción')}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {canEditGroup ? (
-            <Link
-              href={`/app/groups/${groupId}/edit`}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:-translate-y-0.5 hover:bg-slate-100"
-            >
-              {tx(locale, 'Edit group', 'Editar grupo')}
-            </Link>
-          ) : null}
-          {canLeaveGroup ? <LeaveGroupForm groupId={groupId} locale={locale} /> : null}
-          <Link
-            href={`/app/groups/${groupId}/expenses/new`}
-            className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white transition hover:-translate-y-0.5 hover:bg-slate-700"
-          >
-            {tx(locale, 'Add expense', 'Agregar gasto')}
-          </Link>
-          <Link
-            href={`/app/groups/${groupId}/settlements/new`}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:-translate-y-0.5 hover:bg-slate-100"
-          >
-            {tx(locale, 'Record settlement', 'Registrar pago')}
-          </Link>
-        </div>
-      </div>
-
-      <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm">
-        <h2 className="text-lg font-medium text-slate-900">{tx(locale, 'Members', 'Miembros')}</h2>
-        <ul className="mt-3 space-y-2">
-          {members.map((member) => (
-            <li key={member.user_id} className="flex items-center justify-between text-sm">
-              <span>{formatMemberLabel(member.profiles, locale)}</span>
-              <div className="flex items-center gap-2">
-                {member.profiles?.is_dummy ? (
-                  <span className="inline-flex rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-amber-800">
-                    {tx(locale, 'Placeholder', 'Temporal')}
-                  </span>
-                ) : null}
-                <RoleBadge role={member.role} locale={locale} />
-                {member.accepted_at === null ? (
-                  <span className="inline-flex rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-amber-700">
-                    {tx(locale, 'Pending', 'Pendiente')}
-                  </span>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        backHref="/app"
+        backLabel={tx(locale, 'Back to dashboard', 'Volver al panel')}
+        title={group.name}
+        description={group.description || tx(locale, 'No description', 'Sin descripción')}
+        eyebrow={
+          <span className="inline-flex items-center gap-1.5 text-caption-1-medium text-text-secondary">
+            <RiGroupLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
+            {members.length} {members.length === 1 ? tx(locale, 'member', 'miembro') : tx(locale, 'members', 'miembros')}
+            <span aria-hidden>·</span>
+            {group.default_currency || 'USD'}
+          </span>
+        }
+        actions={
+          <>
+            <LinkButton href={`/app/groups/${groupId}/expenses/new`} leadingIcon={RiAddLine}>
+              {tx(locale, 'Add expense', 'Agregar gasto')}
+            </LinkButton>
+            <LinkButton href={`/app/groups/${groupId}/settlements/new`} variant="secondary" leadingIcon={RiExchangeDollarLine}>
+              {tx(locale, 'Record settlement', 'Registrar pago')}
+            </LinkButton>
+            {canEditGroup ? (
+              <LinkButton
+                href={`/app/groups/${groupId}/edit`}
+                variant="secondary"
+                iconOnly
+                leadingIcon={RiSettings3Line}
+                aria-label={tx(locale, 'Edit group', 'Editar grupo')}
+                title={tx(locale, 'Edit group', 'Editar grupo')}
+              />
+            ) : null}
+            {canLeaveGroup ? <LeaveGroupForm groupId={groupId} locale={locale} /> : null}
+          </>
+        }
+      />
 
       <GroupBalanceSummary
         groupId={groupId}
@@ -205,189 +199,228 @@ export default async function GroupDetailPage({
         unresolvedItemizedMessage={unresolvedItemizedMessage}
       />
 
-      <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm">
-        <h2 className="text-lg font-medium text-slate-900">{tx(locale, 'Events', 'Eventos')}</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          {tx(locale, 'Expenses with the same event are grouped here.', 'Los gastos con el mismo evento se agrupan aquí.')}
-        </p>
-        {events.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-600">
-            {tx(locale, 'No events yet. Add an event when creating an expense.', 'Aún no hay eventos. Agrega uno al crear un gasto.')}
-          </p>
-        ) : (
-          <div className="mt-3 space-y-2">
-            {events.map((event) => (
-              <details
-                key={event.event.id}
-                className="event-accordion group hover-lift rounded-md border border-slate-200 bg-white/80 transition hover:border-slate-300"
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 transition-colors hover:bg-slate-50">
-                  <span className="inline-flex items-center gap-2 text-sm font-medium text-slate-800">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: event.event.color }} />
-                    {event.event.name}
-                    <span className="text-xs font-normal text-slate-500">
-                      ({event.expenses.length}{' '}
-                      {event.expenses.length > 1
-                        ? tx(locale, 'expenses', 'gastos')
-                        : tx(locale, 'expense', 'gasto')})
-                    </span>
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900">
-                      {Object.entries(event.totalsByCurrency)
-                        .sort((a, b) => a[0].localeCompare(b[0]))
-                        .map(([currency, amountCents]) => formatCurrency(amountCents, currency))
-                        .join(' + ')}
-                    </span>
-                    <span aria-hidden className="event-accordion__chevron text-sm text-slate-500">
-                      ⌄
-                    </span>
-                  </span>
-                </summary>
-
-                <div className="event-accordion__content">
-                  <div className="event-accordion__inner border-t border-slate-200 px-3 py-3">
-                    <ul className="space-y-2">
-                      {event.expenses.map((expense) => (
-                        <li key={expense.id} className="flex items-center justify-between text-sm">
-                          <Link href={`/app/groups/${groupId}/expenses/${expense.id}`} className="underline">
-                            {expense.title}
-                          </Link>
-                          <span className="text-slate-600">
-                            {formatCurrency(expense.total_amount_cents, expense.currency)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    {canEditGroup ? (
-                      <form action={deleteEventAction.bind(null, groupId, event.event.id)} className="mt-3">
-                        <button
-                          type="submit"
-                          className="rounded-md border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-700 transition hover:-translate-y-0.5 hover:bg-rose-50"
-                        >
-                          {tx(locale, 'Delete event', 'Eliminar evento')}
-                        </button>
-                      </form>
-                    ) : null}
-                  </div>
-                </div>
-              </details>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm">
-        <h2 className="text-lg font-medium text-slate-900">
-          {tx(locale, 'Expense history', 'Historial de gastos')}
-        </h2>
-        {summary.expenses.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-600">{tx(locale, 'No expenses yet.', 'Aún no hay gastos.')}</p>
-        ) : (
-          <ul className="mt-3 space-y-3">
-            {summary.expenses.map((expense) => {
-              const hasTip = (expense.tip_amount_cents ?? 0) > 0 && Number(expense.tip_percentage ?? 0) > 0;
-              const hasDeliveryFee = (expense.delivery_fee_cents ?? 0) > 0;
-              const derived = getDerivedItemized(expense);
-              const subtitleParts = [
-                `${formatCurrency(expense.subtotal_amount_cents, expense.currency)} ${tx(locale, 'paid', 'pagado')}`,
-              ];
-              if (hasTip) {
-                subtitleParts.push(
-                  `${Number(expense.tip_percentage ?? 0).toFixed(3).replace(/\.?0+$/, '')}% ${tx(locale, 'tip', 'propina')}`,
-                );
-              }
-              if (hasDeliveryFee) {
-                subtitleParts.push(
-                  `${formatCurrency(expense.delivery_fee_cents ?? 0, expense.currency)} ${tx(locale, 'delivery fee', 'cargo de envío')}`,
-                );
-              }
-              return (
-              <li key={expense.id} className="hover-lift rounded-md border border-slate-200 p-3 transition hover:border-slate-300">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <Link
-                      href={`/app/groups/${groupId}/expenses/${expense.id}`}
-                      className="font-medium text-slate-900 underline"
-                    >
-                      {expense.title}
-                    </Link>
-                    <p className="text-xs text-slate-500">
-                      {formatDate(expense.expense_date, locale)} {tx(locale, 'by', 'por')} {memberMap.get(expense.paid_by) || tx(locale, 'Unknown', 'Desconocido')}
-                    </p>
-                    {expense.event ? (
-                      <span
-                        className="mt-1 inline-flex items-center gap-2 rounded-full bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
-                        style={{ border: `1px solid ${expense.event.color}` }}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardHeader
+              icon={RiReceiptLine}
+              title={tx(locale, 'Expense history', 'Historial de gastos')}
+              description={summary.expenses.length > 0
+                ? `${summary.expenses.length} ${summary.expenses.length === 1 ? tx(locale, 'expense', 'gasto') : tx(locale, 'expenses', 'gastos')}`
+                : undefined}
+            />
+            {summary.expenses.length === 0 ? (
+              <EmptyState
+                className="mt-5"
+                icon={RiReceiptLine}
+                title={tx(locale, 'No expenses yet.', 'Aún no hay gastos.')}
+                action={
+                  <LinkButton href={`/app/groups/${groupId}/expenses/new`} size="small" leadingIcon={RiAddLine}>
+                    {tx(locale, 'Add expense', 'Agregar gasto')}
+                  </LinkButton>
+                }
+              />
+            ) : (
+              <ul className="mt-4 flex flex-col divide-y divide-separator-border">
+                {summary.expenses.map((expense) => {
+                  const hasTip = (expense.tip_amount_cents ?? 0) > 0 && Number(expense.tip_percentage ?? 0) > 0;
+                  const hasDeliveryFee = (expense.delivery_fee_cents ?? 0) > 0;
+                  const derived = getDerivedItemized(expense);
+                  const isForeignCurrency = expense.currency !== group.default_currency;
+                  const subtitleParts = [
+                    `${formatCurrency(expense.subtotal_amount_cents, expense.currency)} ${tx(locale, 'paid', 'pagado')}`,
+                  ];
+                  if (hasTip) {
+                    subtitleParts.push(
+                      `${Number(expense.tip_percentage ?? 0).toFixed(3).replace(/\.?0+$/, '')}% ${tx(locale, 'tip', 'propina')}`,
+                    );
+                  }
+                  if (hasDeliveryFee) {
+                    subtitleParts.push(
+                      `${formatCurrency(expense.delivery_fee_cents ?? 0, expense.currency)} ${tx(locale, 'delivery fee', 'cargo de envío')}`,
+                    );
+                  }
+                  return (
+                    <li key={expense.id}>
+                      <Link
+                        href={`/app/groups/${groupId}/expenses/${expense.id}`}
+                        className="-mx-2 flex items-start gap-3 rounded-2xl px-2 py-3 outline-none transition-colors hover:bg-background-secondary-default focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                       >
-                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: expense.event.color }} />
-                        {expense.event.name}
-                      </span>
-                    ) : null}
-                    {expense.is_itemized ? (
-                      <p className="text-xs text-slate-500">
-                        {tx(locale, 'Itemized expense', 'Gasto itemizado')}
-                        {derived.unassignedForStatus > 0
-                          ? ` • ${tx(locale, 'Unassigned', 'Sin asignar')} ${formatCurrency(derived.unassignedForStatus, expense.currency)}`
-                          : ` • ${tx(locale, 'Fully assigned', 'Completamente asignado')}`}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="text-right">
-                    <p
-                      className={`font-medium ${
-                        expense.currency !== group.default_currency ? 'text-amber-700' : 'text-slate-900'
-                      }`}
-                    >
-                      {formatCurrency(expense.total_amount_cents, expense.currency)}
-                    </p>
-                    <p
-                      className={`text-xs font-medium ${
-                        expense.currency !== group.default_currency ? 'text-amber-700' : 'text-slate-500'
-                      }`}
-                    >
-                      {expense.currency}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {subtitleParts.join(' + ')}
-                    </p>
-                  </div>
-                </div>
-              </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-background-secondary-default">
+                          {expense.is_itemized ? (
+                            <RiFileList3Line className="size-[18px] text-foreground-icon-secondary" aria-hidden />
+                          ) : (
+                            <RiReceiptLine className="size-[18px] text-foreground-icon-secondary" aria-hidden />
+                          )}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-body-semibold text-text-primary">{expense.title}</p>
+                          <p className="text-caption-1-medium text-text-secondary">
+                            {formatDate(expense.expense_date, locale)} · {tx(locale, 'by', 'por')} {memberMap.get(expense.paid_by) || tx(locale, 'Unknown', 'Desconocido')}
+                          </p>
+                          {expense.event || expense.is_itemized ? (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              {expense.event ? <EventTag name={expense.event.name} color={expense.event.color} /> : null}
+                              {expense.is_itemized ? (
+                                <Chip variant="caption" color={derived.unassignedForStatus > 0 ? 'yellow' : 'lime'}>
+                                  {derived.unassignedForStatus > 0
+                                    ? `${tx(locale, 'Unassigned', 'Sin asignar')} ${formatCurrency(derived.unassignedForStatus, expense.currency)}`
+                                    : tx(locale, 'Fully assigned', 'Completamente asignado')}
+                                </Chip>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="shrink-0 text-end">
+                          <p className={cx('text-body-semibold tabular-nums', isForeignCurrency ? 'text-status-orange-text' : 'text-text-primary')}>
+                            {formatCurrency(expense.total_amount_cents, expense.currency)}
+                          </p>
+                          {isForeignCurrency ? (
+                            <Chip variant="caption" color="orange" className="mt-0.5">{expense.currency}</Chip>
+                          ) : null}
+                          {hasTip || hasDeliveryFee ? (
+                            <p className="mt-0.5 hidden text-caption-1-regular text-text-tertiary sm:block">
+                              {subtitleParts.join(' + ')}
+                            </p>
+                          ) : null}
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
 
-      <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm">
-        <h2 className="text-lg font-medium text-slate-900">
-          {tx(locale, 'Settlement history', 'Historial de pagos')}
-        </h2>
-        {summary.settlements.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-600">
-            {tx(locale, 'No settlements recorded yet.', 'Aún no hay pagos registrados.')}
-          </p>
-        ) : (
-          <ul className="mt-3 space-y-3">
-            {summary.settlements.map((settlement) => (
-              <li key={settlement.id} className="rounded-md border border-slate-200 p-3 text-sm">
-                <p>
-                  <span className="font-medium">{memberMap.get(settlement.payer_id) || tx(locale, 'Unknown', 'Desconocido')}</span>{' '}
-                  {tx(locale, 'paid', 'pagó')}{' '}
-                  <span className="font-medium">{memberMap.get(settlement.receiver_id) || tx(locale, 'Unknown', 'Desconocido')}</span>{' '}
-                  <span className="font-semibold">
-                    {formatCurrency(settlement.amount_cents, settlement.currency)}
-                  </span>
-                </p>
-                <p className="text-xs text-slate-500">{formatDate(settlement.settled_on, locale)}</p>
-                {settlement.note ? <p className="mt-1 text-xs text-slate-600">{settlement.note}</p> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          <Card>
+            <CardHeader
+              icon={RiExchangeDollarLine}
+              title={tx(locale, 'Settlement history', 'Historial de pagos')}
+            />
+            {summary.settlements.length === 0 ? (
+              <p className="mt-4 text-body-regular text-text-secondary">
+                {tx(locale, 'No settlements recorded yet.', 'Aún no hay pagos registrados.')}
+              </p>
+            ) : (
+              <ul className="mt-4 flex flex-col divide-y divide-separator-border">
+                {summary.settlements.map((settlement) => (
+                  <li key={settlement.id} className="flex items-start justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="text-body-regular text-text-secondary">
+                        <span className="text-body-semibold text-text-primary">{memberMap.get(settlement.payer_id) || tx(locale, 'Unknown', 'Desconocido')}</span>{' '}
+                        {tx(locale, 'paid', 'pagó')}{' '}
+                        <span className="text-body-semibold text-text-primary">{memberMap.get(settlement.receiver_id) || tx(locale, 'Unknown', 'Desconocido')}</span>
+                      </p>
+                      <p className="text-caption-1-medium text-text-tertiary">{formatDate(settlement.settled_on, locale)}</p>
+                      {settlement.note ? <p className="mt-1 text-caption-1-regular text-text-secondary">{settlement.note}</p> : null}
+                    </div>
+                    <span className="shrink-0 text-body-semibold tabular-nums text-text-primary">
+                      {formatCurrency(settlement.amount_cents, settlement.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardHeader icon={RiTeamLine} title={tx(locale, 'Members', 'Miembros')} />
+            <ul className="mt-4 flex flex-col gap-3">
+              {members.map((member) => {
+                const label = formatMemberLabel(member.profiles, locale);
+                return (
+                  <li key={member.user_id} className="flex items-center gap-2.5">
+                    <Avatar size="md" initials={(label.trim()[0] ?? '?').toUpperCase()} color={member.profiles?.is_dummy ? 'neutral' : 'blue'} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-body-medium text-text-primary">{label}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                        <RoleBadge role={member.role} locale={locale} />
+                        {member.profiles?.is_dummy ? (
+                          <Chip variant="caption" color="neutral">{tx(locale, 'Placeholder', 'Temporal')}</Chip>
+                        ) : null}
+                        {member.accepted_at === null ? (
+                          <Chip variant="caption" color="yellow">{tx(locale, 'Pending', 'Pendiente')}</Chip>
+                        ) : null}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+
+          <Card>
+            <CardHeader
+              icon={RiCalendarEventLine}
+              title={tx(locale, 'Events', 'Eventos')}
+              description={tx(locale, 'Expenses with the same event are grouped here.', 'Los gastos con el mismo evento se agrupan aquí.')}
+            />
+            {events.length === 0 ? (
+              <p className="mt-4 text-body-regular text-text-secondary">
+                {tx(locale, 'No events yet. Add an event when creating an expense.', 'Aún no hay eventos. Agrega uno al crear un gasto.')}
+              </p>
+            ) : (
+              <div className="mt-4 flex flex-col gap-2">
+                {events.map((event) => (
+                  <details
+                    key={event.event.id}
+                    className="event-accordion group rounded-2xl border border-border-button-default bg-background-primary-default transition-colors hover:border-border-button-hover"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: event.event.color }} aria-hidden />
+                        <span className="min-w-0">
+                          <span className="block truncate text-body-semibold text-text-primary">{event.event.name}</span>
+                          <span className="block text-caption-1-medium text-text-secondary">
+                            {Object.entries(event.totalsByCurrency)
+                              .sort((a, b) => a[0].localeCompare(b[0]))
+                              .map(([currency, amountCents]) => formatCurrency(amountCents, currency))
+                              .join(' + ')}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <Counter>{event.expenses.length}</Counter>
+                        <RiArrowDownSLine aria-hidden className="event-accordion__chevron size-4 text-foreground-icon-tertiary" />
+                      </span>
+                    </summary>
+
+                    <div className="event-accordion__content">
+                      <div className="event-accordion__inner border-t border-separator-border px-3 py-3">
+                        <ul className="flex flex-col gap-2">
+                          {event.expenses.map((expense) => (
+                            <li key={expense.id} className="flex items-center justify-between gap-3 text-body-regular">
+                              <Link
+                                href={`/app/groups/${groupId}/expenses/${expense.id}`}
+                                className="truncate text-text-primary underline decoration-border-button-hover underline-offset-2 hover:decoration-text-primary"
+                              >
+                                {expense.title}
+                              </Link>
+                              <span className="shrink-0 tabular-nums text-text-secondary">
+                                {formatCurrency(expense.total_amount_cents, expense.currency)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        {canEditGroup ? (
+                          <form action={deleteEventAction.bind(null, groupId, event.event.id)} className="mt-3">
+                            <Button type="submit" variant="ghost" size="xs" leadingIcon={RiDeleteBinLine} className="text-text-destructive">
+                              {tx(locale, 'Delete event', 'Eliminar evento')}
+                            </Button>
+                          </form>
+                        ) : null}
+                      </div>
+                    </div>
+                  </details>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

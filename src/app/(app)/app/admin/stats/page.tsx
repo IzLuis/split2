@@ -1,4 +1,20 @@
-import Link from 'next/link';
+import {
+  RiBarChartBoxLine,
+  RiExchangeDollarLine,
+  RiFileList3Line,
+  RiFireLine,
+  RiGhostLine,
+  RiGroupLine,
+  RiMoneyDollarCircleLine,
+  RiReceiptLine,
+  RiScan2Line,
+  RiTeamLine,
+  RiTrophyLine,
+  RiUserLine,
+} from '@remixicon/react';
+import { Chip } from '@/components/base/badges/chip';
+import { PageHeader } from '@/components/page-header';
+import { Alert, Card, CardHeader, EmptyState, Inset, StatTile } from '@/components/ui/surface';
 import { redirect } from 'next/navigation';
 import { ensureProfileAndClient } from '@/lib/auth';
 import { getRequestLocale } from '@/lib/i18n/server';
@@ -33,186 +49,123 @@ export default async function AdminStatsPage() {
 
   const { stats, error } = await getGlobalAdminStats();
 
+  const totalsLine = (totals: Record<string, number>) =>
+    sortCurrencyTotals(totals)
+      .map(([currency, amount]) => formatCurrency(amount, currency))
+      .join(' + ');
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <Link
-            href="/app"
-            className="inline-flex min-h-10 items-center rounded-md px-3 text-base font-medium text-slate-700 underline-offset-4 transition hover:bg-slate-100 hover:underline"
-          >
-            {tx(locale, 'Back to dashboard', 'Volver al panel')}
-          </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-slate-900">
-            {tx(locale, 'Global admin stats', 'Estadísticas globales')}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {tx(
-              locale,
-              'Private overview for IzLuis across all app data.',
-              'Resumen privado para IzLuis de todos los datos de la app.',
-            )}
-          </p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        backHref="/app/profile"
+        backLabel={tx(locale, 'Back to profile', 'Volver al perfil')}
+        title={tx(locale, 'Global admin stats', 'Estadísticas globales')}
+        description={tx(
+          locale,
+          'Private overview for IzLuis across all app data.',
+          'Resumen privado para IzLuis de todos los datos de la app.',
+        )}
+        eyebrow={<Chip variant="caption" color="purple">Admin</Chip>}
+      />
 
       {error ? (
-        <section className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </section>
+        <Alert tone="error">{error}</Alert>
       ) : stats ? (
-        <div className="space-y-4">
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-xs text-slate-500">{tx(locale, 'Users', 'Usuarios')}</p>
-              <p className="text-xl font-semibold text-slate-900">{stats.usersCount}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-xs text-slate-500">{tx(locale, 'Placeholder users', 'Usuarios temporales')}</p>
-              <p className="text-xl font-semibold text-slate-900">{stats.dummyUsersCount}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-xs text-slate-500">{tx(locale, 'Groups', 'Grupos')}</p>
-              <p className="text-xl font-semibold text-slate-900">{stats.groupsCount}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-xs text-slate-500">{tx(locale, 'Active memberships', 'Membresías activas')}</p>
-              <p className="text-xl font-semibold text-slate-900">{stats.activeMembershipsCount}</p>
-            </article>
-          </section>
+        <div className="flex flex-col gap-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatTile icon={RiUserLine} label={tx(locale, 'Users', 'Usuarios')} value={stats.usersCount} />
+            <StatTile icon={RiGhostLine} label={tx(locale, 'Placeholder users', 'Usuarios temporales')} value={stats.dummyUsersCount} />
+            <StatTile icon={RiGroupLine} label={tx(locale, 'Groups', 'Grupos')} value={stats.groupsCount} />
+            <StatTile icon={RiTeamLine} label={tx(locale, 'Active memberships', 'Membresías activas')} value={stats.activeMembershipsCount} />
+            <StatTile icon={RiReceiptLine} label={tx(locale, 'Expenses', 'Gastos')} value={stats.expensesCount} />
+            <StatTile icon={RiFileList3Line} label={tx(locale, 'Itemized expenses', 'Gastos itemizados')} value={stats.itemizedExpensesCount} />
+            <StatTile icon={RiExchangeDollarLine} label={tx(locale, 'Settlements', 'Pagos')} value={stats.settlementsCount} />
+            <StatTile icon={RiScan2Line} label={tx(locale, 'OCR scans', 'Escaneos OCR')} value={stats.ocrScansCount} />
+          </div>
 
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-xs text-slate-500">{tx(locale, 'Expenses', 'Gastos')}</p>
-              <p className="text-xl font-semibold text-slate-900">{stats.expensesCount}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-xs text-slate-500">{tx(locale, 'Itemized expenses', 'Gastos itemizados')}</p>
-              <p className="text-xl font-semibold text-slate-900">{stats.itemizedExpensesCount}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-xs text-slate-500">{tx(locale, 'Settlements', 'Pagos')}</p>
-              <p className="text-xl font-semibold text-slate-900">{stats.settlementsCount}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-xs text-slate-500">{tx(locale, 'OCR scans', 'Escaneos OCR')}</p>
-              <p className="text-xl font-semibold text-slate-900">{stats.ocrScansCount}</p>
-            </article>
-          </section>
+          <div className="grid gap-6 md:grid-cols-2">
+            <Card>
+              <CardHeader icon={RiMoneyDollarCircleLine} title={tx(locale, 'Expense totals by currency', 'Totales de gastos por moneda')} />
+              <p className="mt-3 text-title-2-semibold tabular-nums text-text-primary">{totalsLine(stats.expenseTotalsByCurrency) || '—'}</p>
+            </Card>
+            <Card>
+              <CardHeader icon={RiExchangeDollarLine} title={tx(locale, 'Settlement totals by currency', 'Totales de pagos por moneda')} />
+              <p className="mt-3 text-title-2-semibold tabular-nums text-text-primary">{totalsLine(stats.settlementTotalsByCurrency) || '—'}</p>
+            </Card>
+          </div>
 
-          <section className="grid gap-3 sm:grid-cols-2">
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <h2 className="text-sm font-medium text-slate-900">
-                {tx(locale, 'Expense totals by currency', 'Totales de gastos por moneda')}
-              </h2>
-              {sortCurrencyTotals(stats.expenseTotalsByCurrency).length === 0 ? (
-                <p className="mt-2 text-sm text-slate-500">—</p>
+          <div className="grid gap-3 md:grid-cols-3">
+            <Inset>
+              <p className="text-body-medium text-text-secondary">{tx(locale, 'Pending invites', 'Invitaciones pendientes')}</p>
+              <p className="mt-1 text-title-1-medium tabular-nums text-text-primary">{stats.pendingInvitesCount}</p>
+            </Inset>
+            <Inset>
+              <p className="text-body-medium text-text-secondary">{tx(locale, 'Pending friend requests', 'Solicitudes de amistad pendientes')}</p>
+              <p className="mt-1 text-title-1-medium tabular-nums text-text-primary">{stats.pendingFriendRequestsCount}</p>
+            </Inset>
+            <Inset>
+              <p className="text-body-medium text-text-secondary">{tx(locale, 'Largest expense', 'Gasto más grande')}</p>
+              {stats.largestExpense ? (
+                <>
+                  <p className="mt-1 text-title-1-medium tabular-nums text-text-primary">
+                    {formatCurrency(stats.largestExpense.amountCents, stats.largestExpense.currency)}
+                  </p>
+                  <p className="text-caption-1-medium text-text-secondary">{stats.largestExpense.groupName}</p>
+                </>
               ) : (
-                <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                  {sortCurrencyTotals(stats.expenseTotalsByCurrency).map(([currency, amount]) => (
-                    <li key={`expense-total-${currency}`}>{formatCurrency(amount, currency)}</li>
-                  ))}
-                </ul>
+                <p className="mt-1 text-title-1-medium text-text-tertiary">—</p>
               )}
-            </article>
+            </Inset>
+          </div>
 
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <h2 className="text-sm font-medium text-slate-900">
-                {tx(locale, 'Settlement totals by currency', 'Totales de pagos por moneda')}
-              </h2>
-              {sortCurrencyTotals(stats.settlementTotalsByCurrency).length === 0 ? (
-                <p className="mt-2 text-sm text-slate-500">—</p>
-              ) : (
-                <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                  {sortCurrencyTotals(stats.settlementTotalsByCurrency).map(([currency, amount]) => (
-                    <li key={`settlement-total-${currency}`}>{formatCurrency(amount, currency)}</li>
-                  ))}
-                </ul>
-              )}
-            </article>
-          </section>
-
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-sm font-medium text-slate-900">
-                {tx(locale, 'Pending invites', 'Invitaciones pendientes')}
-              </p>
-              <p className="mt-1 text-xl font-semibold text-slate-900">{stats.pendingInvitesCount}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-sm font-medium text-slate-900">
-                {tx(locale, 'Pending friend requests', 'Solicitudes de amistad pendientes')}
-              </p>
-              <p className="mt-1 text-xl font-semibold text-slate-900">{stats.pendingFriendRequestsCount}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <p className="text-sm font-medium text-slate-900">
-                {tx(locale, 'Largest expense', 'Gasto más grande')}
-              </p>
-              <p className="mt-1 text-sm text-slate-700">
-                {stats.largestExpense
-                  ? `${formatCurrency(stats.largestExpense.amountCents, stats.largestExpense.currency)} · ${stats.largestExpense.groupName}`
-                  : '—'}
-              </p>
-            </article>
-          </section>
-
-          <section className="grid gap-3 sm:grid-cols-2">
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <h2 className="text-sm font-medium text-slate-900">
-                {tx(locale, 'Top spenders', 'Mayores gastadores')}
-              </h2>
+          <div className="grid gap-6 md:grid-cols-2">
+            <Card>
+              <CardHeader icon={RiTrophyLine} title={tx(locale, 'Top spenders', 'Mayores gastadores')} />
               {stats.topSpenders.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-500">—</p>
+                <p className="mt-4 text-body-regular text-text-tertiary">—</p>
               ) : (
-                <ul className="mt-2 space-y-2">
-                  {stats.topSpenders.map((spender) => (
-                    <li key={spender.userId} className="rounded-md border border-slate-200 p-2 text-sm">
-                      <p className="font-medium text-slate-900">{spender.label}</p>
-                      <p className="text-xs text-slate-500">
-                        {spender.expensesCount} {tx(locale, 'expenses', 'gastos')}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-700">
-                        {sortCurrencyTotals(spender.totalsByCurrency)
-                          .map(([currency, amount]) => formatCurrency(amount, currency))
-                          .join(' + ')}
-                      </p>
+                <ol className="mt-4 flex flex-col divide-y divide-separator-border">
+                  {stats.topSpenders.map((spender, index) => (
+                    <li key={spender.userId} className="flex items-center gap-3 py-2.5">
+                      <span className="w-5 text-caption-1-semibold tabular-nums text-text-tertiary">{index + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-body-semibold text-text-primary">{spender.label}</p>
+                        <p className="text-caption-1-medium text-text-secondary">
+                          {spender.expensesCount} {tx(locale, 'expenses', 'gastos')}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-body-medium tabular-nums text-text-primary">{totalsLine(spender.totalsByCurrency)}</span>
                     </li>
                   ))}
-                </ul>
+                </ol>
               )}
-            </article>
+            </Card>
 
-            <article className="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm">
-              <h2 className="text-sm font-medium text-slate-900">
-                {tx(locale, 'Busiest groups', 'Grupos más activos')}
-              </h2>
+            <Card>
+              <CardHeader icon={RiFireLine} title={tx(locale, 'Busiest groups', 'Grupos más activos')} />
               {stats.busiestGroups.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-500">—</p>
+                <p className="mt-4 text-body-regular text-text-tertiary">—</p>
               ) : (
-                <ul className="mt-2 space-y-2">
-                  {stats.busiestGroups.map((group) => (
-                    <li key={group.groupId} className="rounded-md border border-slate-200 p-2 text-sm">
-                      <p className="font-medium text-slate-900">{group.label}</p>
-                      <p className="text-xs text-slate-500">
-                        {group.expensesCount} {tx(locale, 'expenses', 'gastos')}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-700">
-                        {sortCurrencyTotals(group.totalsByCurrency)
-                          .map(([currency, amount]) => formatCurrency(amount, currency))
-                          .join(' + ')}
-                      </p>
+                <ol className="mt-4 flex flex-col divide-y divide-separator-border">
+                  {stats.busiestGroups.map((group, index) => (
+                    <li key={group.groupId} className="flex items-center gap-3 py-2.5">
+                      <span className="w-5 text-caption-1-semibold tabular-nums text-text-tertiary">{index + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-body-semibold text-text-primary">{group.label}</p>
+                        <p className="text-caption-1-medium text-text-secondary">
+                          {group.expensesCount} {tx(locale, 'expenses', 'gastos')}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-body-medium tabular-nums text-text-primary">{totalsLine(group.totalsByCurrency)}</span>
                     </li>
                   ))}
-                </ul>
+                </ol>
               )}
-            </article>
-          </section>
+            </Card>
+          </div>
         </div>
       ) : (
-        <section className="rounded-xl border border-slate-200 bg-white/95 p-4 text-sm text-slate-600 shadow-sm">
-          {tx(locale, 'No stats available yet.', 'Aún no hay estadísticas disponibles.')}
-        </section>
+        <EmptyState icon={RiBarChartBoxLine} title={tx(locale, 'No stats available yet.', 'Aún no hay estadísticas disponibles.')} />
       )}
     </div>
   );

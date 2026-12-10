@@ -1,22 +1,46 @@
 'use client';
 
+import type { ComponentType } from 'react';
 import { useFormStatus } from 'react-dom';
+import { Button } from '@/components/base/buttons/button';
+import { Spinner } from '@/components/base/spinner/spinner';
+import { cx } from '@/utils/cx';
 
 type FormSubmitProps = {
   children: React.ReactNode;
   pendingText?: string;
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+  size?: 'medium' | 'small';
+  leadingIcon?: ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
+  fullWidth?: boolean;
+  className?: string;
 };
 
-export function FormSubmit({ children, pendingText = 'Saving...' }: FormSubmitProps) {
+export function FormSubmit({
+  children,
+  pendingText = 'Saving...',
+  variant = 'primary',
+  size = 'medium',
+  leadingIcon,
+  fullWidth = false,
+  className,
+}: FormSubmitProps) {
   const { pending } = useFormStatus();
 
   return (
-    <button
+    <Button
       type="submit"
+      variant={variant}
+      size={size}
       disabled={pending}
-      className="inline-flex items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+      aria-busy={pending}
+      leadingIcon={pending ? undefined : leadingIcon}
+      className={cx(fullWidth && 'w-full', className)}
     >
-      {pending ? pendingText : children}
-    </button>
+      <span className="inline-flex items-center gap-2">
+        {pending ? <Spinner size="xs" aria-hidden className="text-current" /> : null}
+        {pending ? pendingText : children}
+      </span>
+    </Button>
   );
 }

@@ -1,29 +1,41 @@
-import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { BackLink } from '@/components/ui/link-button';
 
 export function PageHeader({
   backHref,
   backLabel,
   title,
   description,
+  eyebrow,
+  actions,
   children,
 }: {
-  backHref: string;
-  backLabel: string;
-  title: string;
-  description?: string;
-  children?: React.ReactNode;
+  backHref?: string;
+  backLabel?: string;
+  title: ReactNode;
+  description?: ReactNode;
+  eyebrow?: ReactNode;
+  actions?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <div>
-      <Link
-        href={backHref}
-        className="inline-flex min-h-10 items-center rounded-md px-3 text-base font-medium text-slate-700 underline-offset-4 transition hover:bg-slate-100 hover:underline"
-      >
-        {backLabel}
-      </Link>
-      <h1 className="mt-2 text-2xl font-semibold text-slate-900">{title}</h1>
-      {description ? <p className="mt-1 text-sm text-slate-600">{description}</p> : null}
-      {children}
+    <div className="flex flex-col gap-3">
+      {backHref && backLabel ? (
+        <div>
+          <BackLink href={backHref}>{backLabel}</BackLink>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          {eyebrow ? <div className="mb-1.5">{eyebrow}</div> : null}
+          <h1 className="text-title-1-semibold text-text-primary sm:text-display-4-semibold">{title}</h1>
+          {description ? (
+            <p className="mt-1 max-w-2xl text-body-regular text-text-secondary">{description}</p>
+          ) : null}
+          {children}
+        </div>
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      </div>
     </div>
   );
 }

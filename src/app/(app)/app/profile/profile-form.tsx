@@ -2,7 +2,9 @@
 
 import { useActionState } from 'react';
 import { FormSubmit } from '@/components/form-submit';
-import { PageHeader } from '@/components/page-header';
+import { RiCheckLine, RiUserSettingsLine } from '@remixicon/react';
+import { Field, TextInput } from '@/components/ui/form-controls';
+import { Alert, Card, CardHeader } from '@/components/ui/surface';
 import { tx, type Locale } from '@/lib/i18n/shared';
 import type { ProfileFormState } from './actions';
 import { updateProfileAction } from './actions';
@@ -41,61 +43,35 @@ export function ProfileForm({
   const [state, action] = useActionState(updateProfileAction, initialState);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
-      <PageHeader
-        backHref="/app"
-        backLabel={tx(locale, 'Back to dashboard', 'Volver al panel')}
-        title={tx(locale, 'Your profile', 'Tu perfil')}
-      />
+    <Card>
+      <CardHeader icon={RiUserSettingsLine} title={tx(locale, 'Account', 'Cuenta')} />
+      <form action={action} className="mt-5 flex flex-col gap-4">
+        <Field label={tx(locale, 'Email', 'Correo')}>
+          <TextInput value={email} disabled readOnly dir="ltr" />
+        </Field>
 
-      <form action={action} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">{tx(locale, 'Email', 'Correo')}</span>
-          <input
-            value={email}
-            disabled
-            className="w-full rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-slate-600"
-          />
-        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tx(locale, 'Name', 'Nombre')}>
+            <TextInput name="fullName" required defaultValue={state.values.fullName} autoComplete="name" />
+          </Field>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">{tx(locale, 'Name', 'Nombre')}</span>
-          <input
-            name="fullName"
-            required
-            defaultValue={state.values.fullName}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
-          />
-        </label>
+          <Field
+            label={tx(locale, 'Username', 'Nombre de usuario')}
+            hint={tx(locale, '3-30 chars, lowercase letters, numbers, underscores.', '3-30 caracteres, letras minúsculas, números y guiones bajos.')}
+          >
+            <TextInput name="username" defaultValue={state.values.username} placeholder="example_user" autoComplete="username" />
+          </Field>
+        </div>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">{tx(locale, 'Username', 'Nombre de usuario')}</span>
-          <input
-            name="username"
-            defaultValue={state.values.username}
-            placeholder="example_user"
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
-          />
-          <p className="text-xs text-slate-500">
-            {tx(locale, '3-30 chars, lowercase letters, numbers, underscores.', '3-30 caracteres, letras minúsculas, números y guiones bajos.')}
-          </p>
-        </label>
+        {state.error ? <Alert tone="error">{translateProfileStateMessage(locale, state.error)}</Alert> : null}
+        {state.success ? <Alert tone="success">{translateProfileStateMessage(locale, state.success)}</Alert> : null}
 
-        {state.error ? (
-          <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {translateProfileStateMessage(locale, state.error)}
-          </p>
-        ) : null}
-        {state.success ? (
-          <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-            {translateProfileStateMessage(locale, state.success)}
-          </p>
-        ) : null}
-
-        <FormSubmit pendingText={tx(locale, 'Saving profile...', 'Guardando perfil...')}>
-          {tx(locale, 'Save profile', 'Guardar perfil')}
-        </FormSubmit>
+        <div className="flex justify-end">
+          <FormSubmit leadingIcon={RiCheckLine} pendingText={tx(locale, 'Saving profile...', 'Guardando perfil...')}>
+            {tx(locale, 'Save profile', 'Guardar perfil')}
+          </FormSubmit>
+        </div>
       </form>
-    </div>
+    </Card>
   );
 }
