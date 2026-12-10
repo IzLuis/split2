@@ -1,3 +1,5 @@
+import { cache } from 'react';
+import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
@@ -31,14 +33,34 @@ export async function ensureProfile() {
   return user;
 }
 
-export async function ensureProfileAndClient() {
+/**
+ * Signed-in user plus their Supabase client, making sure a profile row exists.
+ * Cached per request, so the layout and the page share one round of queries.
+ */
+export const ensureProfileAndClient = cache(async () => {
   const { user, supabase } = await getCurrentUserOrRedirect();
 
-  const { data: existing, error: existingError } = await supabase
-    .from('profiles')
-    .select('id, email')
-    .eq('id', user.id)
-    .maybeSingle();
+  let admin: ReturnType<typeof createSupabaseAdminClient> | null = null;
+  try {
+    admin = createSupabaseAdminClient();
+  } catch {
+    // Service-role key missing: the best-effort updates below are skipped.
+  }
+
+  // Accepting pending invites runs alongside the profile read instead of after it.
+  const acceptPendingInvites = admin
+    ? admin
+      .from('group_members')
+      .update({ accepted_at: new Date().toISOString() })
+      .eq('user_id', user.id)
+      .is('accepted_at', null)
+      .then(() => undefined, () => undefined)
+    : Promise.resolve();
+
+  const [{ data: existing, error: existingError }] = await Promise.all([
+    supabase.from('profiles').select('id, email').eq('id', user.id).maybeSingle(),
+    acceptPendingInvites,
+  ]);
 
   if (existingError) {
     throw new Error(`Could not read profile: ${existingError.message}`);
@@ -69,25 +91,19 @@ export async function ensureProfileAndClient() {
     }
   }
 
-  try {
-    const admin = createSupabaseAdminClient();
+  if (admin) {
+    // Remember the browser language once, so emails to this person use it.
+    // Runs after the response; nothing on screen depends on it.
     const locale = await getRequestLocale();
-    await Promise.all([
-      admin
-        .from('group_members')
-        .update({ accepted_at: new Date().toISOString() })
-        .eq('user_id', user.id)
-        .is('accepted_at', null),
-      // Remember the browser language once, so emails to this person use it.
-      admin
+    const adminClient = admin;
+    after(async () => {
+      await adminClient
         .from('profiles')
         .update({ preferred_locale: locale })
         .eq('id', user.id)
-        .is('preferred_locale', null),
-    ]);
-  } catch {
-    // Ignore if service-role key is missing; these updates are best-effort.
+        .is('preferred_locale', null);
+    });
   }
 
   return { user, supabase };
-}
+});
