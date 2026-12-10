@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/page-header';
 import { buttonStyles } from '@/components/base/buttons/button';
 import { controlClassName } from '@/components/ui/form-controls';
 import { Alert } from '@/components/ui/surface';
+import { Collapsible } from '@/components/ui/collapsible';
 import { cx } from '@/utils/cx';
 import { RiCheckLine } from '@remixicon/react';
 import { ReceiptOcrUploader } from '@/components/receipt-ocr-uploader';
@@ -289,25 +290,23 @@ export function NewExpenseForm({
             ))}
           </select>
 
-          {showCreateEvent ? (
-            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+          <Collapsible open={showCreateEvent} className="grid gap-2 sm:grid-cols-[1fr_auto]">
+            <input
+              name="newEventName"
+              defaultValue={state.values.newEventName}
+              placeholder={tx(locale, 'New event name', 'Nombre del nuevo evento')}
+              className={cx(controlClassName, 'h-9')}
+            />
+            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-2lg bg-background-tertiary-default px-2.5 text-body-2-medium text-text-secondary">
+              {tx(locale, 'Color', 'Color')}
               <input
-                name="newEventName"
-                defaultValue={state.values.newEventName}
-                placeholder={tx(locale, 'New event name', 'Nombre del nuevo evento')}
-                className={cx(controlClassName, 'h-9')}
+                type="color"
+                name="newEventColor"
+                defaultValue={state.values.newEventColor || DEFAULT_EXPENSE_EVENT_COLOR}
+                className="ui-color"
               />
-              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-2lg bg-background-tertiary-default px-2.5 text-body-2-medium text-text-secondary">
-                {tx(locale, 'Color', 'Color')}
-                <input
-                  type="color"
-                  name="newEventColor"
-                  defaultValue={state.values.newEventColor || DEFAULT_EXPENSE_EVENT_COLOR}
-                  className="ui-color"
-                />
-              </label>
-            </div>
-          ) : null}
+            </label>
+          </Collapsible>
 
           <p className="text-caption-1-medium text-text-secondary">
             {tx(
@@ -329,7 +328,7 @@ export function NewExpenseForm({
           {tx(locale, 'Enable Itemized Expense', 'Activar gasto itemizado')}
         </label>
 
-        {isItemized ? (
+        <Collapsible open={isItemized}>
           <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default px-3 py-2.5 text-body-medium text-text-primary shadow-xs transition-colors hover:border-border-button-hover has-checked:border-accent-500 has-checked:bg-background-secondary-default">
             <input
                   className="ui-check"
@@ -350,9 +349,9 @@ export function NewExpenseForm({
               'Dividir gasto itemizado en partes iguales entre todos los miembros actuales del grupo',
             )}
           </label>
-        ) : null}
+        </Collapsible>
 
-        {isItemized && itemizedEqualSplit ? (
+        <Collapsible open={isItemized && itemizedEqualSplit}>
           <section className="flex flex-col gap-3 rounded-2xl border border-border-button-default p-4">
             <p className="text-body-medium text-text-primary">
               {tx(locale, 'Participants for equal split', 'Participantes para división igual')}
@@ -384,7 +383,7 @@ export function NewExpenseForm({
               })}
             </div>
           </section>
-        ) : null}
+        </Collapsible>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5">
@@ -475,7 +474,7 @@ export function NewExpenseForm({
           </select>
         </label>
 
-        {isItemized ? (
+        <Collapsible open={isItemized}>
           <section className="flex flex-col gap-3 rounded-2xl bg-background-secondary-default p-4">
             <div className="flex items-center justify-between">
               <p className="text-body-medium text-text-primary">Receipt line items</p>
@@ -590,43 +589,43 @@ export function NewExpenseForm({
               })}
             </div>
           </section>
-        ) : (
-          <>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-body-medium text-text-primary">{tx(locale, 'Split type', 'Tipo de división')}</span>
-              <select
-                name="splitType"
-                value={splitType}
-                onChange={(event) => setSplitType(event.target.value as SplitType)}
-                className={cx(controlClassName, 'h-9 ui-select')}
-              >
-                <option value="equal">{tx(locale, 'Equal', 'Igual')}</option>
-                <option value="custom">{tx(locale, 'Custom amounts', 'Montos personalizados')}</option>
-                <option value="percentage">{tx(locale, 'Percentages', 'Porcentajes')}</option>
-              </select>
-            </label>
+        </Collapsible>
 
-            <div className="space-y-2">
-              <p className="text-body-medium text-text-primary">{tx(locale, 'Participants', 'Participantes')}</p>
-              {members.map((member) => (
-                <MemberRow
-                  key={member.user_id}
-                  member={member}
-                  splitType={splitType}
-                  values={state.values}
-                  locale={locale}
-                />
-              ))}
-              <p className="text-caption-1-medium text-text-secondary">
-                {tx(
-                  locale,
-                  'For equal split, just choose participants. For custom/percentage, provide values for selected participants.',
-                  'Para división igual, solo elige participantes. Para montos personalizados o porcentajes, captura valores para los participantes seleccionados.',
-                )}
-              </p>
-            </div>
-          </>
-        )}
+        <Collapsible open={!isItemized} className="flex flex-col gap-5">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-body-medium text-text-primary">{tx(locale, 'Split type', 'Tipo de división')}</span>
+            <select
+              name="splitType"
+              value={splitType}
+              onChange={(event) => setSplitType(event.target.value as SplitType)}
+              className={cx(controlClassName, 'h-9 ui-select')}
+            >
+              <option value="equal">{tx(locale, 'Equal', 'Igual')}</option>
+              <option value="custom">{tx(locale, 'Custom amounts', 'Montos personalizados')}</option>
+              <option value="percentage">{tx(locale, 'Percentages', 'Porcentajes')}</option>
+            </select>
+          </label>
+
+          <div className="space-y-2">
+            <p className="text-body-medium text-text-primary">{tx(locale, 'Participants', 'Participantes')}</p>
+            {members.map((member) => (
+              <MemberRow
+                key={member.user_id}
+                member={member}
+                splitType={splitType}
+                values={state.values}
+                locale={locale}
+              />
+            ))}
+            <p className="text-caption-1-medium text-text-secondary">
+              {tx(
+                locale,
+                'For equal split, just choose participants. For custom/percentage, provide values for selected participants.',
+                'Para división igual, solo elige participantes. Para montos personalizados o porcentajes, captura valores para los participantes seleccionados.',
+              )}
+            </p>
+          </div>
+        </Collapsible>
 
         {!state.success && state.message ? (
           <Alert tone="error">{state.message}</Alert>
