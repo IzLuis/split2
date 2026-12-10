@@ -4,6 +4,11 @@ import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { useActionToast } from '@/components/action-toast';
 import { FormSubmit } from '@/components/form-submit';
 import { PageHeader } from '@/components/page-header';
+import { buttonStyles } from '@/components/base/buttons/button';
+import { controlClassName } from '@/components/ui/form-controls';
+import { Alert } from '@/components/ui/surface';
+import { cx } from '@/utils/cx';
+import { RiCheckLine } from '@remixicon/react';
 import { ReceiptOcrUploader } from '@/components/receipt-ocr-uploader';
 import { DEFAULT_EXPENSE_EVENT_COLOR } from '@/lib/expense-events';
 import { tx, type Locale } from '@/lib/i18n/shared';
@@ -64,9 +69,10 @@ function MemberRow({
   const showPercentage = splitType === 'percentage';
 
   return (
-    <div className={`grid gap-2 rounded-md border border-slate-200 p-3 ${showAmount || showPercentage ? 'sm:grid-cols-3' : 'sm:grid-cols-1'}`}>
-      <label className={`flex items-center gap-2 text-sm text-slate-700 ${showAmount || showPercentage ? 'sm:col-span-2' : ''}`}>
+    <div className={cx('grid items-center gap-2 rounded-xl border border-border-button-default bg-background-primary-default p-3', showAmount || showPercentage ? 'sm:grid-cols-3' : 'sm:grid-cols-1')}>
+      <label className={cx('flex cursor-pointer items-center gap-2 text-body-medium text-text-primary', (showAmount || showPercentage) && 'sm:col-span-2')}>
         <input
+                  className="ui-check"
           type="checkbox"
           name={`participant_${member.user_id}_included`}
           defaultChecked={participantState?.included ?? true}
@@ -81,7 +87,7 @@ function MemberRow({
           min="0"
           step="0.01"
           placeholder={tx(locale, 'Custom amount', 'Monto personalizado')}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+          className={cx(controlClassName, 'h-8')}
         />
       ) : null}
       {showPercentage ? (
@@ -92,7 +98,7 @@ function MemberRow({
           min="0"
           step="0.001"
           placeholder={tx(locale, 'Percentage', 'Porcentaje')}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+          className={cx(controlClassName, 'h-8')}
         />
       ) : null}
     </div>
@@ -208,7 +214,7 @@ export function NewExpenseForm({
   }, [prefillCycle, isItemized, itemRowCount]);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <PageHeader
         backHref={`/app/groups/${groupId}`}
         backLabel={tx(locale, 'Back to group', 'Volver al grupo')}
@@ -218,29 +224,29 @@ export function NewExpenseForm({
       <form
         ref={formRef}
         action={action}
-        className="space-y-4 rounded-xl border border-slate-200 bg-white p-5"
+        className="flex flex-col gap-5 rounded-3xl border border-border-button-default bg-background-primary-default p-5 shadow-xs sm:p-6"
       >
         <input type="hidden" name="groupId" value={groupId} />
         <input type="hidden" name="locale" value={locale} />
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">{tx(locale, 'Title', 'Título')}</span>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-body-medium text-text-primary">{tx(locale, 'Title', 'Título')}</span>
           <input
             name="title"
             defaultValue={state.values.title}
             required
             placeholder={tx(locale, 'Dinner', 'Cena')}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
+            className={cx(controlClassName, 'h-9')}
           />
         </label>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">{tx(locale, 'Description (optional)', 'Descripción (opcional)')}</span>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-body-medium text-text-primary">{tx(locale, 'Description (optional)', 'Descripción (opcional)')}</span>
           <input
             name="description"
             defaultValue={state.values.description}
             placeholder={tx(locale, 'Friday dinner downtown', 'Cena del viernes en el centro')}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
+            className={cx(controlClassName, 'h-9')}
           />
         </label>
 
@@ -254,13 +260,13 @@ export function NewExpenseForm({
           }}
         />
 
-        <section className="space-y-2 rounded-md border border-slate-200 p-3">
+        <section className="flex flex-col gap-3 rounded-2xl border border-border-button-default p-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Event (optional)', 'Evento (opcional)')}</span>
+            <span className="text-body-medium text-text-primary">{tx(locale, 'Event (optional)', 'Evento (opcional)')}</span>
             <button
               type="button"
               onClick={() => setIsCreatingEvent((value) => !value)}
-              className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              className={cx(buttonStyles.base, buttonStyles.size.xs, buttonStyles.variant.secondary)}
               aria-label={tx(locale, 'Create new event', 'Crear nuevo evento')}
               title={tx(locale, 'Create new event', 'Crear nuevo evento')}
             >
@@ -271,7 +277,7 @@ export function NewExpenseForm({
           <select
             name="eventId"
             defaultValue={state.values.eventId}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className={cx(controlClassName, 'h-9 ui-select')}
           >
             <option value="">{tx(locale, 'No event', 'Sin evento')}</option>
             {availableEvents.map((event) => (
@@ -287,21 +293,21 @@ export function NewExpenseForm({
                 name="newEventName"
                 defaultValue={state.values.newEventName}
                 placeholder={tx(locale, 'New event name', 'Nombre del nuevo evento')}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className={cx(controlClassName, 'h-9')}
               />
-              <label className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-2 py-2 text-xs text-slate-600">
+              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-2lg bg-background-tertiary-default px-2.5 text-body-2-medium text-text-secondary">
                 {tx(locale, 'Color', 'Color')}
                 <input
                   type="color"
                   name="newEventColor"
                   defaultValue={state.values.newEventColor || DEFAULT_EXPENSE_EVENT_COLOR}
-                  className="h-7 w-8 cursor-pointer rounded border border-slate-200 p-0"
+                  className="ui-color"
                 />
               </label>
             </div>
           ) : null}
 
-          <p className="text-xs text-slate-500">
+          <p className="text-caption-1-medium text-text-secondary">
             {tx(
               locale,
               'Select an existing event or click + to create one without leaving this form.',
@@ -310,8 +316,9 @@ export function NewExpenseForm({
           </p>
         </section>
 
-        <label className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default px-3 py-2.5 text-body-medium text-text-primary shadow-xs transition-colors hover:border-border-button-hover has-checked:border-accent-500 has-checked:bg-background-secondary-default">
           <input
+                  className="ui-check"
             name="isItemized"
             type="checkbox"
             checked={isItemized}
@@ -321,8 +328,9 @@ export function NewExpenseForm({
         </label>
 
         {isItemized ? (
-          <label className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default px-3 py-2.5 text-body-medium text-text-primary shadow-xs transition-colors hover:border-border-button-hover has-checked:border-accent-500 has-checked:bg-background-secondary-default">
             <input
+                  className="ui-check"
               name="itemizedEqualSplit"
               type="checkbox"
               checked={itemizedEqualSplit}
@@ -343,8 +351,8 @@ export function NewExpenseForm({
         ) : null}
 
         {isItemized && itemizedEqualSplit ? (
-          <section className="space-y-2 rounded-md border border-slate-200 p-3">
-            <p className="text-sm font-medium text-slate-700">
+          <section className="flex flex-col gap-3 rounded-2xl border border-border-button-default p-4">
+            <p className="text-body-medium text-text-primary">
               {tx(locale, 'Participants for equal split', 'Participantes para división igual')}
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -352,8 +360,9 @@ export function NewExpenseForm({
                 const label = formatMemberLabel(member.profiles, locale);
                 const checked = itemizedEqualParticipantIds.includes(member.user_id);
                 return (
-                  <label key={`equal-split-${member.user_id}`} className="inline-flex items-center gap-2 text-sm text-slate-700">
+                  <label key={`equal-split-${member.user_id}`} className="inline-flex cursor-pointer items-center gap-2 text-body-medium text-text-primary">
                     <input
+                  className="ui-check"
                       type="checkbox"
                       name={`itemizedEqualParticipant_${member.user_id}`}
                       checked={checked}
@@ -376,8 +385,8 @@ export function NewExpenseForm({
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Subtotal amount', 'Monto subtotal')}</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-body-medium text-text-primary">{tx(locale, 'Subtotal amount', 'Monto subtotal')}</span>
             <input
               required={!isItemized}
               name="amount"
@@ -386,10 +395,10 @@ export function NewExpenseForm({
               min="0.01"
               step="0.01"
               disabled={isItemized}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring disabled:bg-slate-100"
+              className={cx(controlClassName, 'h-9')}
             />
             {isItemized ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-caption-1-medium text-text-secondary">
                 {tx(
                   locale,
                   'For itemized expenses, subtotal is calculated from line items.',
@@ -399,43 +408,43 @@ export function NewExpenseForm({
             ) : null}
           </label>
 
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Tip % (optional)', 'Propina % (opcional)')}</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-body-medium text-text-primary">{tx(locale, 'Tip % (optional)', 'Propina % (opcional)')}</span>
             <input
               name="tipPercentage"
               defaultValue={state.values.tipPercentage}
               type="number"
               min="0"
               step="0.001"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
+              className={cx(controlClassName, 'h-9')}
             />
           </label>
 
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Delivery fee (optional)', 'Cargo de envío (opcional)')}</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-body-medium text-text-primary">{tx(locale, 'Delivery fee (optional)', 'Cargo de envío (opcional)')}</span>
             <input
               name="deliveryFee"
               defaultValue={state.values.deliveryFee}
               type="number"
               min="0"
               step="0.01"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
+              className={cx(controlClassName, 'h-9')}
             />
           </label>
 
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Currency', 'Moneda')}</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-body-medium text-text-primary">{tx(locale, 'Currency', 'Moneda')}</span>
             <input
               required
               name="currency"
               defaultValue={state.values.currency || defaultCurrency}
               maxLength={3}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 uppercase outline-none ring-slate-300 focus:ring"
+              className={cx(controlClassName, 'h-9 uppercase')}
             />
           </label>
 
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Date', 'Fecha')}</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-body-medium text-text-primary">{tx(locale, 'Date', 'Fecha')}</span>
             <input
               required
               name="expenseDate"
@@ -443,18 +452,18 @@ export function NewExpenseForm({
               defaultValue={today}
               lang="es-MX"
               title="DD/MM/YYYY"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
+              className={cx(controlClassName, 'h-9')}
             />
           </label>
         </div>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium text-slate-700">{tx(locale, 'Paid by', 'Pagado por')}</span>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-body-medium text-text-primary">{tx(locale, 'Paid by', 'Pagado por')}</span>
           <select
             name="paidBy"
             required
             defaultValue={state.values.paidBy}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
+            className={cx(controlClassName, 'h-9 ui-select')}
           >
             {members.map((member) => (
               <option key={member.user_id} value={member.user_id}>
@@ -465,14 +474,14 @@ export function NewExpenseForm({
         </label>
 
         {isItemized ? (
-          <section className="space-y-3 rounded-lg border border-slate-200 p-3">
+          <section className="flex flex-col gap-3 rounded-2xl bg-background-secondary-default p-4">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-700">Receipt line items</p>
+              <p className="text-body-medium text-text-primary">Receipt line items</p>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setItemRowCount((count) => count + 1)}
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                  className={cx(buttonStyles.base, buttonStyles.size.xs, buttonStyles.variant.secondary)}
                 >
                   Add item
                 </button>
@@ -480,7 +489,7 @@ export function NewExpenseForm({
                   <button
                     type="button"
                     onClick={() => setItemRowCount((count) => Math.max(1, count - 1))}
-                    className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                    className={cx(buttonStyles.base, buttonStyles.size.xs, buttonStyles.variant.secondary)}
                   >
                     Remove last
                   </button>
@@ -494,13 +503,13 @@ export function NewExpenseForm({
                 const itemKey = `item-${index}-${item.name}-${item.unitPrice}-${item.quantity}-${item.isShared}-${item.notes}-${item.assigneeUserIds.join(',')}`;
 
                 return (
-                  <div key={itemKey} className="space-y-2 rounded-md border border-slate-200 p-3">
+                  <div key={itemKey} className="flex flex-col gap-3 rounded-2xl border border-border-button-default p-4">
                     <div className="grid gap-2 sm:grid-cols-3">
                       <input
                         name={`item_${index}_name`}
                         defaultValue={item.name}
                         placeholder="Item name"
-                        className="rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        className={cx(controlClassName, 'h-9')}
                       />
                       <input
                         name={`item_${index}_unitPrice`}
@@ -509,7 +518,7 @@ export function NewExpenseForm({
                         min="0.01"
                         step="0.01"
                         placeholder="Unit price"
-                        className="rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        className={cx(controlClassName, 'h-9')}
                       />
                       <input
                         name={`item_${index}_quantity`}
@@ -518,13 +527,14 @@ export function NewExpenseForm({
                         min="1"
                         step="1"
                         placeholder="Quantity"
-                        className="rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        className={cx(controlClassName, 'h-9')}
                       />
                     </div>
 
                     <div className="grid gap-2 sm:grid-cols-[auto_1fr] sm:items-center">
-                      <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-body-medium text-text-primary">
                         <input
+                  className="ui-check"
                           name={`item_${index}_shared`}
                           type="checkbox"
                           defaultChecked={itemizedEqualSplit ? true : item.isShared}
@@ -536,12 +546,12 @@ export function NewExpenseForm({
                         name={`item_${index}_notes`}
                         defaultValue={item.notes}
                         placeholder="Notes (optional)"
-                        className="rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        className={cx(controlClassName, 'h-9')}
                       />
                     </div>
 
                     {itemizedEqualSplit ? (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-caption-1-medium text-text-secondary">
                         {tx(
                           locale,
                           'Equal itemized mode is enabled: this item will be shared by every current group member.',
@@ -550,14 +560,15 @@ export function NewExpenseForm({
                       </p>
                     ) : (
                       <div className="space-y-1">
-                        <p className="text-xs font-medium text-slate-600">Pre-assign users (optional)</p>
+                        <p className="text-caption-1-semibold text-text-secondary">Pre-assign users (optional)</p>
                         <div className="grid gap-2 sm:grid-cols-2">
                           {members.map((member) => {
                             const label = formatMemberLabel(member.profiles, locale);
                             const checked = item.assigneeUserIds.includes(member.user_id);
                             return (
-                              <label key={`${index}-${member.user_id}`} className="inline-flex items-center gap-2 text-xs text-slate-700">
+                              <label key={`${index}-${member.user_id}`} className="inline-flex cursor-pointer items-center gap-2 text-body-2-medium text-text-primary">
                                 <input
+                  className="ui-check"
                                   type="checkbox"
                                   name={`item_${index}_assignee_${member.user_id}`}
                                   defaultChecked={checked}
@@ -567,7 +578,7 @@ export function NewExpenseForm({
                             );
                           })}
                         </div>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-caption-1-medium text-text-secondary">
                           Non-shared items allow one assignee. Shared items split equally across selected assignees.
                         </p>
                       </div>
@@ -579,13 +590,13 @@ export function NewExpenseForm({
           </section>
         ) : (
           <>
-            <label className="block space-y-1">
-              <span className="text-sm font-medium text-slate-700">{tx(locale, 'Split type', 'Tipo de división')}</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-body-medium text-text-primary">{tx(locale, 'Split type', 'Tipo de división')}</span>
               <select
                 name="splitType"
                 value={splitType}
                 onChange={(event) => setSplitType(event.target.value as SplitType)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none ring-slate-300 focus:ring"
+                className={cx(controlClassName, 'h-9 ui-select')}
               >
                 <option value="equal">{tx(locale, 'Equal', 'Igual')}</option>
                 <option value="custom">{tx(locale, 'Custom amounts', 'Montos personalizados')}</option>
@@ -594,7 +605,7 @@ export function NewExpenseForm({
             </label>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium text-slate-700">{tx(locale, 'Participants', 'Participantes')}</p>
+              <p className="text-body-medium text-text-primary">{tx(locale, 'Participants', 'Participantes')}</p>
               {members.map((member) => (
                 <MemberRow
                   key={member.user_id}
@@ -604,7 +615,7 @@ export function NewExpenseForm({
                   locale={locale}
                 />
               ))}
-              <p className="text-xs text-slate-500">
+              <p className="text-caption-1-medium text-text-secondary">
                 {tx(
                   locale,
                   'For equal split, just choose participants. For custom/percentage, provide values for selected participants.',
@@ -616,14 +627,14 @@ export function NewExpenseForm({
         )}
 
         {!state.success && state.message ? (
-          <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {state.message}
-          </p>
+          <Alert tone="error">{state.message}</Alert>
         ) : null}
 
-        <FormSubmit pendingText={tx(locale, 'Saving expense...', 'Guardando gasto...')}>
-          {tx(locale, 'Save expense', 'Guardar gasto')}
-        </FormSubmit>
+        <div className="flex justify-end">
+          <FormSubmit leadingIcon={RiCheckLine} pendingText={tx(locale, 'Saving expense...', 'Guardando gasto...')}>
+            {tx(locale, 'Save expense', 'Guardar gasto')}
+          </FormSubmit>
+        </div>
       </form>
     </div>
   );

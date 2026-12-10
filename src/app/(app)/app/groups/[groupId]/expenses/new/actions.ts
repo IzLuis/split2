@@ -20,6 +20,8 @@ import {
 import type { SplitType } from '@/lib/types';
 import { toCents, toNonNegativeCents } from '@/lib/utils';
 import { createExpenseSchema } from '@/lib/validation';
+import { getAppBaseUrl } from '@/lib/app-url';
+import { notifyExpenseCreated } from '@/lib/email/notify';
 
 export type CreateExpenseFormState = {
   title: string;
@@ -138,6 +140,13 @@ function getRawValues(formData: FormData): CreateExpenseFormState {
     items: itemizedItems.length > 0 ? itemizedItems : [emptyItemizedFormItem()],
     participants,
   };
+}
+
+async function queueExpenseEmails(groupId: string, expenseId: string, actorId: string) {
+  const appUrl = await getAppBaseUrl();
+  if (appUrl) {
+    notifyExpenseCreated({ appUrl, groupId, expenseId, actorId });
+  }
 }
 
 export async function createExpenseAction(
@@ -329,6 +338,7 @@ export async function createExpenseAction(
       }
     }
 
+    await queueExpenseEmails(groupId, expense.id, user.id);
     revalidatePath(`/app/groups/${groupId}`);
     return buildActionResult({
       success: true,
@@ -446,6 +456,7 @@ export async function createExpenseAction(
     });
   }
 
+  await queueExpenseEmails(groupId, expense.id, user.id);
   revalidatePath(`/app/groups/${groupId}`);
   return buildActionResult({
     success: true,

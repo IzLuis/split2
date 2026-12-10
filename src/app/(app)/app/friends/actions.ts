@@ -6,6 +6,8 @@ import { getFriendPair } from '@/lib/friends';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { translateMessage, type Locale } from '@/lib/i18n/shared';
+import { getAppBaseUrl } from '@/lib/app-url';
+import { notifyFriendAccepted, notifyFriendRequest } from '@/lib/email/notify';
 
 export type AddFriendFormState = {
   error: string | null;
@@ -225,6 +227,11 @@ export async function sendFriendRequestAction(
     }, locale);
   }
 
+  const appUrl = await getAppBaseUrl();
+  if (appUrl) {
+    notifyFriendRequest({ appUrl, requesterId: user.id, addresseeId: targetProfile.id });
+  }
+
   revalidateFriends(false);
 
   return buildFriendFormState({
@@ -267,6 +274,11 @@ export async function acceptFriendRequestAction(requestId: string) {
 
   if (friendshipError) {
     throw new Error(translateMessage(`Could not save friendship: ${friendshipError.message}`, locale));
+  }
+
+  const appUrl = await getAppBaseUrl();
+  if (appUrl) {
+    notifyFriendAccepted({ appUrl, accepterId: user.id, requesterId: updatedRequest.requester_id });
   }
 
   revalidateFriends(true);

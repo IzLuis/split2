@@ -3,6 +3,20 @@
 import { useActionState } from 'react';
 import { FormSubmit } from '@/components/form-submit';
 import { PageHeader } from '@/components/page-header';
+import {
+  RiCheckLine,
+  RiInboxArchiveLine,
+  RiSendPlaneLine,
+  RiTimeLine,
+  RiUserAddLine,
+  RiUserHeartLine,
+  RiUserUnfollowLine,
+} from '@remixicon/react';
+import { Avatar } from '@/components/base/avatar/avatar';
+import { Counter } from '@/components/base/badges/counter';
+import { Button } from '@/components/base/buttons/button';
+import { Field, TextInput } from '@/components/ui/form-controls';
+import { Alert, Card, CardHeader, EmptyState } from '@/components/ui/surface';
 import { translateMessage, tx, type Locale } from '@/lib/i18n/shared';
 import type { FriendProfile, FriendRequestWithProfiles } from '@/lib/friends';
 import { formatDate } from '@/lib/utils';
@@ -39,10 +53,8 @@ export function FriendsClient({
   const [state, action] = useActionState(sendFriendRequestAction, initialState);
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader
-        backHref="/app"
-        backLabel={tx(locale, 'Back to dashboard', 'Volver al panel')}
         title={tx(locale, 'Friends', 'Amigos')}
         description={tx(
           locale,
@@ -51,128 +63,140 @@ export function FriendsClient({
         )}
       />
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-lg font-medium text-slate-900">{tx(locale, 'Add friend', 'Agregar amigo')}</h2>
-        <form action={action} className="mt-3 space-y-3">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{tx(locale, 'Email or username', 'Correo o nombre de usuario')}</span>
-            <input
-              name="identifier"
-              placeholder={tx(locale, 'friend@email.com or username', 'amigo@email.com o usuario')}
-              defaultValue={state.values.identifier}
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
-            />
-          </label>
+      <Card>
+        <CardHeader icon={RiUserAddLine} title={tx(locale, 'Add friend', 'Agregar amigo')} />
+        <form action={action} className="mt-4 flex flex-col gap-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <Field label={tx(locale, 'Email or username', 'Correo o nombre de usuario')} className="flex-1">
+              <TextInput
+                name="identifier"
+                placeholder={tx(locale, 'friend@email.com or username', 'amigo@email.com o usuario')}
+                defaultValue={state.values.identifier}
+                autoComplete="off"
+              />
+            </Field>
+            <FormSubmit leadingIcon={RiSendPlaneLine} pendingText={tx(locale, 'Sending request...', 'Enviando solicitud...')}>
+              {tx(locale, 'Send request', 'Enviar solicitud')}
+            </FormSubmit>
+          </div>
 
-          {state.error ? (
-            <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {translateMessage(state.error, locale)}
-            </p>
-          ) : null}
-
-          {state.success ? (
-            <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-              {translateMessage(state.success, locale)}
-            </p>
-          ) : null}
-
-          <FormSubmit pendingText={tx(locale, 'Sending request...', 'Enviando solicitud...')}>
-            {tx(locale, 'Send request', 'Enviar solicitud')}
-          </FormSubmit>
+          {state.error ? <Alert tone="error">{translateMessage(state.error, locale)}</Alert> : null}
+          {state.success ? <Alert tone="success">{translateMessage(state.success, locale)}</Alert> : null}
         </form>
-      </section>
+      </Card>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-lg font-medium text-slate-900">{tx(locale, 'Incoming requests', 'Solicitudes recibidas')}</h2>
-        {incomingRequests.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600">{tx(locale, 'No incoming requests.', 'No hay solicitudes recibidas.')}</p>
-        ) : (
-          <ul className="mt-3 space-y-3">
-            {incomingRequests.map((request) => (
-              <li key={request.id} className="rounded-md border border-slate-200 p-3 text-sm">
-                <p className="font-medium text-slate-900">{friendLabel(request.requester)}</p>
-                <p className="text-xs text-slate-500">{friendHandle(request.requester)}</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {tx(locale, 'Requested on', 'Solicitada el')} {formatDate(request.created_at, locale)}
-                </p>
-                <div className="mt-3 flex items-center gap-2">
-                  <form action={acceptFriendRequestAction.bind(null, request.id)}>
-                    <button
-                      type="submit"
-                      className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
-                    >
-                      {tx(locale, 'Accept', 'Aceptar')}
-                    </button>
-                  </form>
-                  <form action={declineFriendRequestAction.bind(null, request.id)}>
-                    <button
-                      type="submit"
-                      className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                    >
-                      {tx(locale, 'Decline', 'Rechazar')}
-                    </button>
-                  </form>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {incomingRequests.length > 0 || outgoingRequests.length > 0 ? (
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader
+              icon={RiInboxArchiveLine}
+              title={tx(locale, 'Incoming requests', 'Solicitudes recibidas')}
+              actions={incomingRequests.length > 0 ? <Counter color="primary">{incomingRequests.length}</Counter> : undefined}
+            />
+            {incomingRequests.length === 0 ? (
+              <p className="mt-4 text-body-regular text-text-secondary">{tx(locale, 'No incoming requests.', 'No hay solicitudes recibidas.')}</p>
+            ) : (
+              <ul className="mt-4 flex flex-col divide-y divide-separator-border">
+                {incomingRequests.map((request) => (
+                  <li key={request.id} className="flex flex-col gap-3 py-3">
+                    <PersonRow
+                      friend={request.requester}
+                      meta={`${tx(locale, 'Requested on', 'Solicitada el')} ${formatDate(request.created_at, locale)}`}
+                    />
+                    <div className="flex items-center gap-2 ps-11">
+                      <form action={acceptFriendRequestAction.bind(null, request.id)}>
+                        <Button type="submit" size="small" leadingIcon={RiCheckLine}>
+                          {tx(locale, 'Accept', 'Aceptar')}
+                        </Button>
+                      </form>
+                      <form action={declineFriendRequestAction.bind(null, request.id)}>
+                        <Button type="submit" size="small" variant="secondary">
+                          {tx(locale, 'Decline', 'Rechazar')}
+                        </Button>
+                      </form>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-lg font-medium text-slate-900">{tx(locale, 'Outgoing requests', 'Solicitudes enviadas')}</h2>
-        {outgoingRequests.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600">{tx(locale, 'No pending outgoing requests.', 'No hay solicitudes enviadas pendientes.')}</p>
+          <Card>
+            <CardHeader icon={RiTimeLine} title={tx(locale, 'Outgoing requests', 'Solicitudes enviadas')} />
+            {outgoingRequests.length === 0 ? (
+              <p className="mt-4 text-body-regular text-text-secondary">{tx(locale, 'No pending outgoing requests.', 'No hay solicitudes enviadas pendientes.')}</p>
+            ) : (
+              <ul className="mt-4 flex flex-col divide-y divide-separator-border">
+                {outgoingRequests.map((request) => (
+                  <li key={request.id} className="flex items-center justify-between gap-3 py-3">
+                    <PersonRow
+                      friend={request.addressee}
+                      meta={`${tx(locale, 'Requested on', 'Solicitada el')} ${formatDate(request.created_at, locale)}`}
+                    />
+                    <form action={cancelFriendRequestAction.bind(null, request.id)}>
+                      <Button type="submit" size="small" variant="ghost">
+                        {tx(locale, 'Cancel request', 'Cancelar solicitud')}
+                      </Button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader
+          icon={RiUserHeartLine}
+          title={tx(locale, 'Your friends', 'Tus amigos')}
+          actions={friends.length > 0 ? <Counter>{friends.length}</Counter> : undefined}
+        />
+        {friends.length === 0 ? (
+          <EmptyState
+            className="mt-4"
+            icon={RiUserHeartLine}
+            title={tx(locale, 'No friends yet.', 'Aún no tienes amigos.')}
+          />
         ) : (
-          <ul className="mt-3 space-y-3">
-            {outgoingRequests.map((request) => (
-              <li key={request.id} className="rounded-md border border-slate-200 p-3 text-sm">
-                <p className="font-medium text-slate-900">{friendLabel(request.addressee)}</p>
-                <p className="text-xs text-slate-500">{friendHandle(request.addressee)}</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {tx(locale, 'Requested on', 'Solicitada el')} {formatDate(request.created_at, locale)}
-                </p>
-                <form action={cancelFriendRequestAction.bind(null, request.id)} className="mt-3">
-                  <button
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {friends.map((friend) => (
+              <li
+                key={friend.id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-border-button-default px-3 py-2.5"
+              >
+                <PersonRow friend={friend} />
+                <form action={removeFriendAction.bind(null, friend.id)}>
+                  <Button
                     type="submit"
-                    className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                  >
-                    {tx(locale, 'Cancel request', 'Cancelar solicitud')}
-                  </button>
+                    size="small"
+                    variant="ghost"
+                    iconOnly
+                    leadingIcon={RiUserUnfollowLine}
+                    aria-label={`${tx(locale, 'Remove', 'Eliminar')} ${friendLabel(friend)}`}
+                    title={tx(locale, 'Remove', 'Eliminar')}
+                    className="text-text-destructive"
+                  />
                 </form>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </Card>
+    </div>
+  );
+}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-lg font-medium text-slate-900">{tx(locale, 'Your friends', 'Tus amigos')}</h2>
-        {friends.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600">{tx(locale, 'No friends yet.', 'Aún no tienes amigos.')}</p>
-        ) : (
-          <ul className="mt-3 space-y-3">
-            {friends.map((friend) => (
-              <li key={friend.id} className="rounded-md border border-slate-200 p-3 text-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-medium text-slate-900">{friendLabel(friend)}</p>
-                    <p className="text-xs text-slate-500">{friendHandle(friend)}</p>
-                  </div>
-                  <form action={removeFriendAction.bind(null, friend.id)}>
-                    <button
-                      type="submit"
-                      className="rounded-md border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
-                    >
-                      {tx(locale, 'Remove', 'Eliminar')}
-                    </button>
-                  </form>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+function PersonRow({ friend, meta }: { friend: FriendProfile; meta?: string }) {
+  const label = friendLabel(friend);
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Avatar size="md" color="blue" initials={(label.trim()[0] ?? '?').toUpperCase()} />
+      <div className="min-w-0">
+        <p className="truncate text-body-semibold text-text-primary">{label}</p>
+        <p className="truncate text-caption-1-medium text-text-secondary" dir="ltr">{friendHandle(friend)}</p>
+        {meta ? <p className="text-caption-1-regular text-text-tertiary">{meta}</p> : null}
+      </div>
     </div>
   );
 }

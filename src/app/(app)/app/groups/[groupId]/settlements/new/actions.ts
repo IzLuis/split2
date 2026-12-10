@@ -9,6 +9,8 @@ import { translateMessage, resolveLocale } from '@/lib/i18n/shared';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { toCents } from '@/lib/utils';
 import { createSettlementSchema } from '@/lib/validation';
+import { getAppBaseUrl } from '@/lib/app-url';
+import { notifySettlementRecorded } from '@/lib/email/notify';
 
 export type CreateSettlementFormValues = {
   amount: string;
@@ -107,6 +109,20 @@ export async function createSettlementAction(
         ? translateMessage("You're not authorized to do this.", locale)
         : error.message,
       values: rawValues,
+    });
+  }
+
+  const appUrl = await getAppBaseUrl();
+  if (appUrl) {
+    notifySettlementRecorded({
+      appUrl,
+      groupId,
+      actorId: user.id,
+      payerId: validated.data.payerId,
+      receiverId: validated.data.receiverId,
+      amountCents,
+      currency: validated.data.currency.toUpperCase(),
+      note: validated.data.note || null,
     });
   }
 

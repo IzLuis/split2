@@ -1,4 +1,17 @@
-import Link from 'next/link';
+import {
+  RiArrowDownSLine,
+  RiCloseLine,
+  RiEditLine,
+  RiFileList3Line,
+  RiHand,
+  RiTeamLine,
+} from '@remixicon/react';
+import { Avatar } from '@/components/base/avatar/avatar';
+import { Chip } from '@/components/base/badges/chip';
+import { Button } from '@/components/base/buttons/button';
+import { PageHeader } from '@/components/page-header';
+import { BackLink, LinkButton } from '@/components/ui/link-button';
+import { Alert, Card, CardHeader, DetailItem, EventTag } from '@/components/ui/surface';
 import { ensureProfileAndClient } from '@/lib/auth';
 import { getGroupMembers } from '@/lib/group-data';
 import { getRequestLocale } from '@/lib/i18n/server';
@@ -71,8 +84,11 @@ export default async function ExpenseDetailPage({
 
   if (error || !expense) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
-        {tx(locale, 'Expense not found or you do not have access.', 'No se encontró el gasto o no tienes acceso.')}
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+        <BackLink href={`/app/groups/${groupId}`}>{tx(locale, 'Back to group', 'Volver al grupo')}</BackLink>
+        <Alert tone="error">
+          {tx(locale, 'Expense not found or you do not have access.', 'No se encontró el gasto o no tienes acceso.')}
+        </Alert>
       </div>
     );
   }
@@ -239,121 +255,124 @@ export default async function ExpenseDetailPage({
     });
   };
 
+  const statusChipColor = {
+    not_itemized: 'neutral',
+    open: 'rose',
+    partially_assigned: 'yellow',
+    fully_assigned: 'lime',
+  } as const;
+
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <Link
-            href={`/app/groups/${groupId}`}
-            className="inline-flex min-h-10 items-center rounded-md px-3 text-base font-medium text-slate-700 underline-offset-4 transition hover:bg-slate-100 hover:underline"
-          >
-            {tx(locale, 'Back to group', 'Volver al grupo')}
-          </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-slate-900">{expense.title}</h1>
-          <p className="mt-1 text-sm text-slate-600">{expense.description || tx(locale, 'No description', 'Sin descripción')}</p>
-          {expenseEvent ? (
-            <span
-              className="mt-2 inline-flex items-center gap-2 rounded-full bg-slate-50 px-2 py-1 text-xs text-slate-700"
-              style={{ border: `1px solid ${expenseEvent.color}` }}
-            >
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: expenseEvent.color }} />
-              {expenseEvent.name}
-            </span>
-          ) : null}
-        </div>
-        {canEditExpense ? (
-          <Link
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <PageHeader
+        backHref={`/app/groups/${groupId}`}
+        backLabel={tx(locale, 'Back to group', 'Volver al grupo')}
+        title={expense.title}
+        description={expense.description || tx(locale, 'No description', 'Sin descripción')}
+        eyebrow={expenseEvent ? <EventTag name={expenseEvent.name} color={expenseEvent.color} /> : undefined}
+        actions={canEditExpense ? (
+          <LinkButton
             href={`/app/groups/${groupId}/expenses/${expenseId}/edit`}
-            className="inline-flex rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:-translate-y-0.5 hover:bg-slate-100"
+            variant="secondary"
+            leadingIcon={RiEditLine}
           >
             {tx(locale, 'Edit expense', 'Editar gasto')}
-          </Link>
-        ) : null}
-      </div>
+          </LinkButton>
+        ) : undefined}
+      />
 
-      <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <p className="text-sm">
-            <span className="text-slate-500">{tx(locale, 'Total', 'Total')}:</span>{' '}
-            <span className="font-medium text-slate-900">
+      <Card>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-body-medium text-text-secondary">{tx(locale, 'Total', 'Total')}</p>
+            <p className="text-display-4-semibold tabular-nums text-text-primary">
               {formatCurrency(expense.total_amount_cents, expense.currency)}
-            </span>
-          </p>
-          {hasTip ? (
-            <p className="text-sm">
-              <span className="text-slate-500">{tx(locale, 'Total without tip', 'Total sin propina')}:</span>{' '}
-              <span className="font-medium text-slate-900">
-                {formatCurrency(expense.subtotal_amount_cents ?? expense.total_amount_cents, expense.currency)}
-              </span>
             </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Chip variant="caption" color="neutral">{splitTypeLabel}</Chip>
+            {expense.is_itemized ? (
+              <Chip variant="caption" color={statusChipColor[derivedItemizationStatus]}>{itemizedStatusLabel}</Chip>
+            ) : null}
+          </div>
+        </div>
+
+        <dl className="mt-5 grid gap-x-6 gap-y-4 border-t border-separator-border pt-5 sm:grid-cols-3">
+          <DetailItem label={tx(locale, 'Date', 'Fecha')}>{formatDate(expense.expense_date, locale)}</DetailItem>
+          <DetailItem label={tx(locale, 'Paid by', 'Pagado por')}>
+            {memberMap.get(expense.paid_by) || tx(locale, 'Unknown', 'Desconocido')}
+          </DetailItem>
+          <DetailItem label={tx(locale, 'Split type', 'Tipo de división')}>{splitTypeLabel}</DetailItem>
+          {hasTip ? (
+            <DetailItem label={tx(locale, 'Total without tip', 'Total sin propina')}>
+              {formatCurrency(expense.subtotal_amount_cents ?? expense.total_amount_cents, expense.currency)}
+            </DetailItem>
           ) : null}
           {hasTip ? (
-            <p className="text-sm">
-              <span className="text-slate-500">{tx(locale, 'Tip', 'Propina')}:</span>{' '}
-              <span className="font-medium text-slate-900">
-                {formatCurrency(expense.tip_amount_cents ?? 0, expense.currency)} ({expense.tip_percentage ?? 0}%)
-              </span>
-            </p>
+            <DetailItem label={tx(locale, 'Tip', 'Propina')}>
+              {formatCurrency(expense.tip_amount_cents ?? 0, expense.currency)} ({expense.tip_percentage ?? 0}%)
+            </DetailItem>
           ) : null}
           {hasDeliveryFee ? (
-            <p className="text-sm">
-              <span className="text-slate-500">{tx(locale, 'Delivery fee', 'Cargo de envío')}:</span>{' '}
-              <span className="font-medium text-slate-900">
-                {formatCurrency(expense.delivery_fee_cents ?? 0, expense.currency)}
-              </span>
-            </p>
+            <DetailItem label={tx(locale, 'Delivery fee', 'Cargo de envío')}>
+              {formatCurrency(expense.delivery_fee_cents ?? 0, expense.currency)}
+            </DetailItem>
           ) : null}
-          <p className="text-sm">
-            <span className="text-slate-500">{tx(locale, 'Date', 'Fecha')}:</span>{' '}
-            <span className="font-medium text-slate-900">{formatDate(expense.expense_date, locale)}</span>
-          </p>
-          <p className="text-sm">
-            <span className="text-slate-500">{tx(locale, 'Paid by', 'Pagado por')}:</span>{' '}
-            <span className="font-medium text-slate-900">{memberMap.get(expense.paid_by) || tx(locale, 'Unknown', 'Desconocido')}</span>
-          </p>
-          <p className="text-sm">
-            <span className="text-slate-500">{tx(locale, 'Split type', 'Tipo de división')}:</span>{' '}
-            <span className="font-medium text-slate-900">{splitTypeLabel}</span>
-          </p>
           {expense.is_itemized ? (
             <>
-              <p className="text-sm">
-                <span className="text-slate-500">{tx(locale, 'Itemized status', 'Estado de itemización')}:</span>{' '}
-                <span className="font-medium text-slate-900">{itemizedStatusLabel}</span>
-              </p>
-              <p className="text-sm">
-                <span className="text-slate-500">{tx(locale, 'Assigned total', 'Total asignado')}:</span>{' '}
-                <span className="font-medium text-slate-900">
-                  {formatCurrency(assignedForStatus, expense.currency)}
-                </span>
-              </p>
-              <p className="text-sm">
-                <span className="text-slate-500">{tx(locale, 'Unassigned total', 'Total sin asignar')}:</span>{' '}
-                <span className="font-medium text-amber-700">
+              <DetailItem label={tx(locale, 'Itemized status', 'Estado de itemización')}>{itemizedStatusLabel}</DetailItem>
+              <DetailItem label={tx(locale, 'Assigned total', 'Total asignado')}>
+                {formatCurrency(assignedForStatus, expense.currency)}
+              </DetailItem>
+              <DetailItem label={tx(locale, 'Unassigned total', 'Total sin asignar')}>
+                <span className={unassignedForStatus > 0 ? 'text-status-yellow-text' : undefined}>
                   {formatCurrency(unassignedForStatus, expense.currency)}
                 </span>
-              </p>
-              {showGlobalEqualRoundingNote ? (
-                <p className="text-xs text-amber-700 sm:col-span-2">
-                  {tx(
-                    locale,
-                    'Equal split rounding applied; remaining cents are ignored to keep shares equal.',
-                    'Se aplicó redondeo en la división igual; los centavos restantes se ignoran para mantener partes iguales.',
-                  )}
-                </p>
-              ) : null}
+              </DetailItem>
             </>
           ) : null}
-        </div>
-      </section>
+        </dl>
+
+        {expense.is_itemized && expense.total_amount_cents > 0 ? (
+          <div className="mt-5">
+            <div className="h-2 overflow-hidden rounded-full bg-chart-track">
+              <div
+                className="h-full rounded-full bg-button-primary transition-[width] duration-500"
+                style={{ width: `${Math.min(100, Math.round((assignedForStatus / expense.total_amount_cents) * 100))}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-caption-1-medium text-text-tertiary">
+              {Math.min(100, Math.round((assignedForStatus / expense.total_amount_cents) * 100))}% {tx(locale, 'assigned', 'asignado')}
+            </p>
+          </div>
+        ) : null}
+
+        {showGlobalEqualRoundingNote ? (
+          <Alert tone="warning" className="mt-4">
+            {tx(
+              locale,
+              'Equal split rounding applied; remaining cents are ignored to keep shares equal.',
+              'Se aplicó redondeo en la división igual; los centavos restantes se ignoran para mantener partes iguales.',
+            )}
+          </Alert>
+        ) : null}
+      </Card>
 
       {expense.is_itemized ? (
-        <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm">
-          <h2 className="text-lg font-medium text-slate-900">{tx(locale, 'Itemized receipt', 'Ticket itemizado')}</h2>
+        <Card>
+          <CardHeader
+            icon={RiFileList3Line}
+            title={tx(locale, 'Itemized receipt', 'Ticket itemizado')}
+            description={tx(
+              locale,
+              'Only claimed amounts are included in balances. Unassigned amounts stay visible until claimed.',
+              'Solo los montos reclamados se incluyen en balances. Los montos sin asignar permanecen visibles hasta ser reclamados.',
+            )}
+          />
           {items.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-600">{tx(locale, 'No line items yet.', 'Aún no hay artículos.')}</p>
+            <p className="mt-4 text-body-regular text-text-secondary">{tx(locale, 'No line items yet.', 'Aún no hay artículos.')}</p>
           ) : (
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-4 flex flex-col divide-y divide-separator-border">
               {items.map((item) => {
                 const claimantIds = [...new Set(claimersByItemId.get(item.id) ?? [])];
                 const claimedByCurrentUser = claimantIds.includes(user.id);
@@ -373,75 +392,62 @@ export default async function ExpenseDetailPage({
                 );
 
                 return (
-                  <li key={item.id} className="rounded-md border border-slate-200 p-3 text-sm">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-medium text-slate-900">{item.name}</p>
-                        <p className="text-xs text-slate-500">
-                          {formatCurrency(item.unit_amount_cents, expense.currency)} x {item.quantity}{' '}
-                          {item.is_shared
-                            ? `• ${tx(locale, 'Shared', 'Compartido')}`
-                            : `• ${tx(locale, 'Single', 'Individual')}`}
-                        </p>
-                        {item.notes ? <p className="mt-1 text-xs text-slate-600">{item.notes}</p> : null}
-                        <p className="mt-1 text-xs text-slate-500">
-                          {claimantIds.length === 0
-                            ? tx(locale, 'Unclaimed', 'Sin reclamar')
-                            : `${tx(locale, 'Claimed by', 'Reclamado por')} ${claimantIds
-                                .map((userId) => memberMap.get(userId) || tx(locale, 'Unknown', 'Desconocido'))
-                                .join(', ')}`}
-                        </p>
+                  <li key={item.id} className="flex items-start justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="text-body-semibold text-text-primary">{item.name}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="text-caption-1-medium tabular-nums text-text-secondary">
+                          {formatCurrency(item.unit_amount_cents, expense.currency)} × {item.quantity}
+                        </span>
+                        <Chip variant="caption" color={item.is_shared ? 'cyan' : 'neutral'}>
+                          {item.is_shared ? tx(locale, 'Shared', 'Compartido') : tx(locale, 'Single', 'Individual')}
+                        </Chip>
                       </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-slate-900">
-                          {formatCurrency(item.line_total_cents, expense.currency)}
-                        </p>
-                        {claimedByCurrentUser ? (
-                          <form action={unclaimAction} className="mt-2">
-                            <button
-                              type="submit"
-                              className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
-                            >
-                              {tx(locale, 'Remove my claim', 'Quitar mi reclamo')}
-                            </button>
-                          </form>
-                        ) : canClaim ? (
-                          <form action={claimAction} className="mt-2">
-                            <button
-                              type="submit"
-                              className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
-                            >
-                              {tx(locale, 'Claim item', 'Reclamar artículo')}
-                            </button>
-                          </form>
-                        ) : null}
-                      </div>
+                      {item.notes ? <p className="mt-1 text-caption-1-regular text-text-secondary">{item.notes}</p> : null}
+                      <p className="mt-1 text-caption-1-medium text-text-tertiary">
+                        {claimantIds.length === 0
+                          ? tx(locale, 'Unclaimed', 'Sin reclamar')
+                          : `${tx(locale, 'Claimed by', 'Reclamado por')} ${claimantIds
+                              .map((userId) => memberMap.get(userId) || tx(locale, 'Unknown', 'Desconocido'))
+                              .join(', ')}`}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <p className="text-body-semibold tabular-nums text-text-primary">
+                        {formatCurrency(item.line_total_cents, expense.currency)}
+                      </p>
+                      {claimedByCurrentUser ? (
+                        <form action={unclaimAction}>
+                          <Button type="submit" variant="secondary" size="xs" leadingIcon={RiCloseLine}>
+                            {tx(locale, 'Remove my claim', 'Quitar mi reclamo')}
+                          </Button>
+                        </form>
+                      ) : canClaim ? (
+                        <form action={claimAction}>
+                          <Button type="submit" variant="primary" size="xs" leadingIcon={RiHand}>
+                            {tx(locale, 'Claim item', 'Reclamar artículo')}
+                          </Button>
+                        </form>
+                      ) : null}
                     </div>
                   </li>
                 );
               })}
             </ul>
           )}
-          <p className="mt-3 text-xs text-slate-500">
-            {tx(
-              locale,
-              'Only claimed amounts are included in balances. Unassigned amounts stay visible until claimed.',
-              'Solo los montos reclamados se incluyen en balances. Los montos sin asignar permanecen visibles hasta ser reclamados.',
-            )}
-          </p>
-        </section>
+        </Card>
       ) : null}
 
-      <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm">
-        <h2 className="text-lg font-medium text-slate-900">{tx(locale, 'Participants', 'Participantes')}</h2>
+      <Card>
+        <CardHeader icon={RiTeamLine} title={tx(locale, 'Participants', 'Participantes')} />
         {expense.participants.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-4 text-body-regular text-text-secondary">
             {expense.is_itemized
               ? tx(locale, 'No assigned participants yet. Claims will appear here.', 'Aún no hay participantes asignados. Los reclamos aparecerán aquí.')
               : tx(locale, 'No participant shares found.', 'No se encontraron participaciones.')}
           </p>
         ) : (
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-4 flex flex-col gap-2">
             {expense.participants.map(
               (participant: {
                 user_id: string;
@@ -461,105 +467,98 @@ export default async function ExpenseDetailPage({
                   : 0;
                 const tipAndFeeAllocation = participant.share_amount_cents - participant.base_share_amount_cents;
                 const hasDetailBreakdown = expense.is_itemized && participantLines.length > 0;
+                const name = memberMap.get(participant.user_id) || tx(locale, 'Unknown', 'Desconocido');
+                const summaryRow = (
+                  <div className="flex items-center gap-3">
+                    <Avatar size="md" color="blue" initials={(name.trim()[0] ?? '?').toUpperCase()} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-body-semibold text-text-primary">{name}</p>
+                      <p className="text-caption-1-medium text-text-secondary">
+                        {participantShareDetail(participant)}
+                        {participant.share_percentage !== null ? ` (${participant.share_percentage}%)` : ''}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-body-semibold tabular-nums text-text-primary">
+                      {formatCurrency(participant.share_amount_cents, expense.currency)}
+                    </p>
+                    {hasDetailBreakdown ? (
+                      <RiArrowDownSLine aria-hidden className="event-accordion__chevron size-4 shrink-0 text-foreground-icon-tertiary" />
+                    ) : null}
+                  </div>
+                );
 
                 return (
-                  <li key={participant.user_id} className="rounded-md border border-slate-200 p-3 text-sm">
+                  <li key={participant.user_id} className="rounded-2xl border border-border-button-default">
                     {hasDetailBreakdown ? (
-                      <details>
-                        <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
-                          <div>
-                            <p className="font-medium text-slate-900">
-                              {memberMap.get(participant.user_id) || tx(locale, 'Unknown', 'Desconocido')}
-                            </p>
-                            <p className="text-slate-600">
-                              {participantShareDetail(participant)}
-                              {participant.share_percentage !== null ? ` (${participant.share_percentage}%)` : ''}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {tx(
-                                locale,
-                                'Tap to view assigned items',
-                                'Toca para ver artículos asignados',
-                              )}
-                            </p>
-                          </div>
-                          <p className="text-right text-sm font-semibold text-slate-900">
-                            {formatCurrency(participant.share_amount_cents, expense.currency)}
-                          </p>
+                      <details className="event-accordion">
+                        <summary
+                          className="cursor-pointer list-none rounded-2xl p-3 outline-none transition-colors hover:bg-background-secondary-default focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                          title={tx(locale, 'Tap to view assigned items', 'Toca para ver artículos asignados')}
+                        >
+                          {summaryRow}
                         </summary>
 
-                        <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
-                          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                            {tx(locale, 'Personal receipt', 'Recibo personal')}
-                          </p>
-                          <ul className="space-y-2">
-                            {participantLines.map((line) => (
-                              <li key={`${participant.user_id}-${line.itemId}`} className="flex items-start justify-between gap-3">
-                                <div>
-                                  <p className="text-sm font-medium text-slate-900">{line.name}</p>
-                                  <p className="text-xs text-slate-500">
-                                    {line.isShared
-                                      ? tx(
-                                        locale,
-                                        `Shared by ${line.claimantCount}`,
-                                        `Compartido entre ${line.claimantCount}`,
-                                      )
-                                      : tx(locale, 'Individual item', 'Artículo individual')}
-                                    {' • '}
-                                    {tx(locale, `Qty ${line.quantity}`, `Cant ${line.quantity}`)}
+                        <div className="event-accordion__content">
+                          <div className="event-accordion__inner flex flex-col gap-2 border-t border-separator-border px-3 py-3">
+                            <p className="text-caption-1-semibold uppercase tracking-wide text-text-tertiary">
+                              {tx(locale, 'Personal receipt', 'Recibo personal')}
+                            </p>
+                            <ul className="flex flex-col gap-2">
+                              {participantLines.map((line) => (
+                                <li key={`${participant.user_id}-${line.itemId}`} className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <p className="text-body-medium text-text-primary">{line.name}</p>
+                                    <p className="text-caption-1-medium text-text-secondary">
+                                      {line.isShared
+                                        ? tx(
+                                          locale,
+                                          `Shared by ${line.claimantCount}`,
+                                          `Compartido entre ${line.claimantCount}`,
+                                        )
+                                        : tx(locale, 'Individual item', 'Artículo individual')}
+                                      {' · '}
+                                      {tx(locale, `Qty ${line.quantity}`, `Cant ${line.quantity}`)}
+                                    </p>
+                                    {line.notes ? (
+                                      <p className="text-caption-1-regular text-text-tertiary">{line.notes}</p>
+                                    ) : null}
+                                  </div>
+                                  <p className="shrink-0 text-body-medium tabular-nums text-text-primary">
+                                    {formatCurrency(line.amountCents, expense.currency)}
                                   </p>
-                                  {line.notes ? (
-                                    <p className="text-xs text-slate-500">{line.notes}</p>
-                                  ) : null}
-                                </div>
-                                <p className="text-sm font-medium text-slate-900">
-                                  {formatCurrency(line.amountCents, expense.currency)}
-                                </p>
-                              </li>
-                            ))}
-                          </ul>
+                                </li>
+                              ))}
+                            </ul>
 
-                          {baseAdjustment !== 0 ? (
-                            <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-xs text-slate-600">
-                              <span>
-                                {tx(locale, 'Itemized adjustment', 'Ajuste de itemización')}
-                              </span>
-                              <span>{formatCurrency(baseAdjustment, expense.currency)}</span>
+                            {baseAdjustment !== 0 ? (
+                              <div className="flex items-center justify-between border-t border-separator-border pt-2 text-caption-1-medium text-text-secondary">
+                                <span>{tx(locale, 'Itemized adjustment', 'Ajuste de itemización')}</span>
+                                <span className="tabular-nums">{formatCurrency(baseAdjustment, expense.currency)}</span>
+                              </div>
+                            ) : null}
+
+                            {tipAndFeeAllocation > 0 ? (
+                              <div className="flex items-center justify-between text-caption-1-medium text-text-secondary">
+                                <span>
+                                  {hasTip && hasDeliveryFee
+                                    ? tx(locale, 'Tip + delivery allocation', 'Asignación de propina + envío')
+                                    : hasTip
+                                      ? tx(locale, 'Tip allocation', 'Asignación de propina')
+                                      : tx(locale, 'Delivery allocation', 'Asignación de envío')}
+                                </span>
+                                <span className="tabular-nums">{formatCurrency(tipAndFeeAllocation, expense.currency)}</span>
+                              </div>
+                            ) : null}
+
+                            <div className="flex items-center justify-between border-t border-separator-border pt-2 text-body-semibold text-text-primary">
+                              <span>{tx(locale, 'Participant total', 'Total del participante')}</span>
+                              <span className="tabular-nums">{formatCurrency(participant.share_amount_cents, expense.currency)}</span>
                             </div>
-                          ) : null}
-
-                          {tipAndFeeAllocation > 0 ? (
-                            <div className="flex items-center justify-between text-xs text-slate-600">
-                              <span>
-                                {hasTip && hasDeliveryFee
-                                  ? tx(locale, 'Tip + delivery allocation', 'Asignación de propina + envío')
-                                  : hasTip
-                                    ? tx(locale, 'Tip allocation', 'Asignación de propina')
-                                    : tx(locale, 'Delivery allocation', 'Asignación de envío')}
-                              </span>
-                              <span>{formatCurrency(tipAndFeeAllocation, expense.currency)}</span>
-                            </div>
-                          ) : null}
-
-                          <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-sm font-semibold text-slate-900">
-                            <span>{tx(locale, 'Participant total', 'Total del participante')}</span>
-                            <span>{formatCurrency(participant.share_amount_cents, expense.currency)}</span>
                           </div>
                         </div>
                       </details>
                     ) : (
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-medium text-slate-900">{memberMap.get(participant.user_id) || tx(locale, 'Unknown', 'Desconocido')}</p>
-                          <p className="text-slate-600">
-                            {participantShareDetail(participant)}
-                            {participant.share_percentage !== null ? ` (${participant.share_percentage}%)` : ''}
-                          </p>
-                        </div>
-                        <p className="text-right text-sm font-semibold text-slate-900">
-                          {formatCurrency(participant.share_amount_cents, expense.currency)}
-                        </p>
-                      </div>
+                      <div className="p-3">{summaryRow}</div>
                     )}
                   </li>
                 );
@@ -567,7 +566,7 @@ export default async function ExpenseDetailPage({
             )}
           </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

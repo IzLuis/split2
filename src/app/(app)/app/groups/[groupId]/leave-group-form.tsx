@@ -1,7 +1,9 @@
 'use client';
 
 import { useActionState } from 'react';
+import { RiLogoutBoxRLine } from '@remixicon/react';
 import { useActionToast } from '@/components/action-toast';
+import { Button } from '@/components/base/buttons/button';
 import { tx, type Locale } from '@/lib/i18n/shared';
 import { leaveGroupAction, type LeaveGroupActionState } from './actions';
 
@@ -39,12 +41,15 @@ export function LeaveGroupForm({
         }
       }}
     >
-      <button
+      <Button
         type="submit"
-        className="rounded-md border border-rose-300 px-3 py-2 text-sm font-medium text-rose-700 transition hover:-translate-y-0.5 hover:bg-rose-50"
-      >
-        {tx(locale, 'Leave group', 'Salir del grupo')}
-      </button>
+        variant="secondary"
+        iconOnly
+        leadingIcon={RiLogoutBoxRLine}
+        aria-label={tx(locale, 'Leave group', 'Salir del grupo')}
+        title={tx(locale, 'Leave group', 'Salir del grupo')}
+        className="text-text-destructive"
+      />
     </form>
   );
 }

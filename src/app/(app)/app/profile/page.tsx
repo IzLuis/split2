@@ -1,11 +1,24 @@
-import Link from 'next/link';
+import {
+  RiBarChartBoxLine,
+  RiDashboard3Line,
+  RiGroupLine,
+  RiReceiptLine,
+  RiScan2Line,
+  RiVipCrown2Line,
+} from '@remixicon/react';
+import { Chip } from '@/components/base/badges/chip';
+import { PageHeader } from '@/components/page-header';
+import { LinkButton } from '@/components/ui/link-button';
+import { Alert, Card, CardHeader, Inset, StatTile } from '@/components/ui/surface';
 import { ensureProfileAndClient } from '@/lib/auth';
 import { getRequestLocale } from '@/lib/i18n/server';
-import { tx } from '@/lib/i18n/shared';
+import { resolveLocale, tx } from '@/lib/i18n/shared';
 import { getProfileStats, isIzLuisAdmin, sortCurrencyTotals } from '@/lib/stats';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import type { ProfileFormState } from './actions';
 import { ProfileForm } from './profile-form';
+import { NotificationSettingsForm } from './notification-settings-form';
+import type { NotificationSettingsState } from './notification-actions';
 
 export default async function ProfilePage() {
   const locale = await getRequestLocale();
@@ -30,6 +43,25 @@ export default async function ProfilePage() {
     },
   };
 
+  // Separate query so the page still works before migration 031 adds these columns.
+  const { data: emailPrefs, error: emailPrefsError } = await supabase
+    .from('profiles')
+    .select('email_notifications, preferred_locale')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const notificationState: NotificationSettingsState | null = emailPrefsError
+    ? null
+    : {
+      error: null,
+      success: null,
+      timestamp: 0,
+      values: {
+        emailNotifications: emailPrefs?.email_notifications !== false,
+        preferredLocale: emailPrefs?.preferred_locale ? resolveLocale(emailPrefs.preferred_locale) : locale,
+      },
+    };
+
   let statsError: string | null = null;
   let stats: Awaited<ReturnType<typeof getProfileStats>> | null = null;
   try {
@@ -48,178 +80,134 @@ export default async function ProfilePage() {
     ? Math.round((stats.itemizedExpensesCount / stats.createdExpensesCount) * 100)
     : 0;
 
+  const currencyList = (totals: Record<string, number>, keyPrefix: string) => {
+    const rows = sortCurrencyTotals(totals);
+    if (rows.length === 0) {
+      return <p className="mt-2 text-title-2-medium text-text-tertiary">—</p>;
+    }
+    return (
+      <ul className="mt-2 flex flex-col gap-1">
+        {rows.map(([currency, amount]) => (
+          <li key={`${keyPrefix}-${currency}`} className="text-title-2-semibold tabular-nums text-text-primary">
+            {formatCurrency(amount, currency)}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <PageHeader
+        title={tx(locale, 'Your profile', 'Tu perfil')}
+        actions={isAdmin ? (
+          <LinkButton href="/app/admin/stats" variant="secondary" leadingIcon={RiBarChartBoxLine}>
+            {tx(locale, 'View global admin stats', 'Ver estadísticas globales')}
+          </LinkButton>
+        ) : undefined}
+      />
+
       <ProfileForm initialState={initialState} email={user.email ?? ''} locale={locale} />
 
-      <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-slate-50 p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold text-slate-900">
-              {tx(locale, 'Your stats dashboard', 'Dashboard de estadísticas')}
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              {tx(
-                locale,
-                'A quick snapshot of your activity, spending, and balance impact.',
-                'Un resumen visual de tu actividad, tus gastos y tu impacto en balances.',
-              )}
-            </p>
-          </div>
-          {isAdmin ? (
-            <Link
-              href="/app/admin/stats"
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-            >
-              {tx(locale, 'View global admin stats', 'Ver estadísticas globales')}
-            </Link>
-          ) : null}
-        </div>
+      {notificationState ? (
+        <NotificationSettingsForm initialState={notificationState} locale={locale} />
+      ) : null}
+
+      <Card>
+        <CardHeader
+          icon={RiDashboard3Line}
+          title={tx(locale, 'Your stats dashboard', 'Dashboard de estadísticas')}
+          description={tx(
+            locale,
+            'A quick snapshot of your activity, spending, and balance impact.',
+            'Un resumen visual de tu actividad, tus gastos y tu impacto en balances.',
+          )}
+        />
 
         {statsError ? (
-          <p className="mt-4 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {statsError}
-          </p>
+          <Alert tone="error" className="mt-5">{statsError}</Alert>
         ) : stats ? (
-          <div className="mt-5 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-xs uppercase tracking-wide text-slate-500">
-                  {tx(locale, 'Active groups', 'Grupos activos')}
-                </p>
-                <p className="mt-1 text-3xl font-semibold text-slate-900">{stats.groupsCount}</p>
-              </article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-xs uppercase tracking-wide text-slate-500">
-                  {tx(locale, 'Groups owned', 'Grupos que administras')}
-                </p>
-                <p className="mt-1 text-3xl font-semibold text-slate-900">{stats.ownedGroupsCount}</p>
-              </article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-xs uppercase tracking-wide text-slate-500">
-                  {tx(locale, 'Expenses created', 'Gastos creados')}
-                </p>
-                <p className="mt-1 text-3xl font-semibold text-slate-900">{stats.createdExpensesCount}</p>
-              </article>
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-xs uppercase tracking-wide text-slate-500">
-                  {tx(locale, 'OCR scans', 'Escaneos OCR')}
-                </p>
-                <p className="mt-1 text-3xl font-semibold text-slate-900">{stats.ocrScansCount}</p>
-              </article>
+          <div className="mt-5 flex flex-col gap-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatTile icon={RiGroupLine} label={tx(locale, 'Active groups', 'Grupos activos')} value={stats.groupsCount} />
+              <StatTile icon={RiVipCrown2Line} label={tx(locale, 'Groups owned', 'Grupos que administras')} value={stats.ownedGroupsCount} />
+              <StatTile icon={RiReceiptLine} label={tx(locale, 'Expenses created', 'Gastos creados')} value={stats.createdExpensesCount} />
+              <StatTile icon={RiScan2Line} label={tx(locale, 'OCR scans', 'Escaneos OCR')} value={stats.ocrScansCount} />
             </div>
 
             <div className="grid gap-3 lg:grid-cols-3">
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {tx(locale, 'Total paid', 'Total pagado')}
-                </h3>
-                {sortCurrencyTotals(stats.paidTotalsByCurrency).length === 0 ? (
-                  <p className="mt-2 text-sm text-slate-500">—</p>
+              <Inset>
+                <p className="text-body-medium text-text-secondary">{tx(locale, 'Total paid', 'Total pagado')}</p>
+                {currencyList(stats.paidTotalsByCurrency, 'paid')}
+              </Inset>
+
+              <Inset>
+                <p className="text-body-medium text-text-secondary">{tx(locale, 'Your shares', 'Tus consumos')}</p>
+                {currencyList(stats.shareTotalsByCurrency, 'shares')}
+              </Inset>
+
+              <Inset>
+                <p className="text-body-medium text-text-secondary">{tx(locale, 'Net balance impact', 'Impacto neto')}</p>
+                {sortCurrencyTotals(stats.netTotalsByCurrency).length === 0 ? (
+                  <p className="mt-2 text-title-2-medium text-text-tertiary">—</p>
                 ) : (
-                  <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                    {sortCurrencyTotals(stats.paidTotalsByCurrency).map(([currency, amount]) => (
-                      <li key={`paid-${currency}`}>{formatCurrency(amount, currency)}</li>
+                  <ul className="mt-2 flex flex-col gap-1.5">
+                    {sortCurrencyTotals(stats.netTotalsByCurrency).map(([currency, amount]) => (
+                      <li key={`net-${currency}`} className="flex flex-wrap items-center gap-2">
+                        <span className="text-title-2-semibold tabular-nums text-text-primary">
+                          {formatCurrency(Math.abs(amount), currency)}
+                        </span>
+                        <Chip variant="caption" color={amount >= 0 ? 'lime' : 'rose'}>
+                          {amount >= 0
+                            ? tx(locale, 'in your favor', 'a tu favor')
+                            : tx(locale, 'against you', 'en tu contra')}
+                        </Chip>
+                      </li>
                     ))}
                   </ul>
                 )}
-              </article>
-
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {tx(locale, 'Your shares', 'Tus consumos')}
-                </h3>
-                {sortCurrencyTotals(stats.shareTotalsByCurrency).length === 0 ? (
-                  <p className="mt-2 text-sm text-slate-500">—</p>
-                ) : (
-                  <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                    {sortCurrencyTotals(stats.shareTotalsByCurrency).map(([currency, amount]) => (
-                      <li key={`shares-${currency}`}>{formatCurrency(amount, currency)}</li>
-                    ))}
-                  </ul>
-                )}
-              </article>
-
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {tx(locale, 'Net balance impact', 'Impacto neto')}
-                </h3>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-2 text-caption-1-regular text-text-tertiary">
                   {tx(
                     locale,
                     'Paid - shares + settlements received - settlements paid',
                     'Pagado - consumos + pagos recibidos - pagos enviados',
                   )}
                 </p>
-                {sortCurrencyTotals(stats.netTotalsByCurrency).length === 0 ? (
-                  <p className="mt-2 text-sm text-slate-500">—</p>
-                ) : (
-                  <ul className="mt-2 space-y-1 text-sm">
-                    {sortCurrencyTotals(stats.netTotalsByCurrency).map(([currency, amount]) => (
-                      <li
-                        key={`net-${currency}`}
-                        className={amount >= 0 ? 'text-emerald-700' : 'text-rose-700'}
-                      >
-                        {formatCurrency(Math.abs(amount), currency)}{' '}
-                        {amount >= 0
-                          ? tx(locale, 'in your favor', 'a tu favor')
-                          : tx(locale, 'against you', 'en tu contra')}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </article>
+              </Inset>
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {tx(locale, 'Itemized usage', 'Uso de itemizados')}
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">
+              <Inset>
+                <p className="text-body-medium text-text-secondary">{tx(locale, 'Itemized usage', 'Uso de itemizados')}</p>
+                <p className="mt-1 text-title-2-semibold text-text-primary">{itemizedRatio}%</p>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-chart-track">
+                  <div className="h-full rounded-full bg-button-primary transition-[width] duration-500" style={{ width: `${itemizedRatio}%` }} />
+                </div>
+                <p className="mt-2 text-caption-1-medium text-text-tertiary">
                   {stats.itemizedExpensesCount}/{stats.createdExpensesCount}{' '}
                   {tx(locale, 'expenses are itemized', 'gastos son itemizados')}
                 </p>
-                <div className="mt-3 h-2 rounded-full bg-slate-100">
-                  <div
-                    className="h-2 rounded-full bg-slate-900 transition-all"
-                    style={{ width: `${itemizedRatio}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-xs text-slate-500">{itemizedRatio}%</p>
-              </article>
+              </Inset>
 
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {tx(locale, 'Settlement activity', 'Actividad de pagos')}
-                </h3>
-                <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
-                  <div className="rounded-md border border-slate-200 p-3">
-                    <p className="text-xs uppercase tracking-wide text-slate-500">
-                      {tx(locale, 'Paid', 'Pagaste')}
-                    </p>
-                    <p className="mt-1 text-xl font-semibold text-slate-900">
-                      {stats.settlementsPaidCount}
-                    </p>
+              <Inset>
+                <p className="text-body-medium text-text-secondary">{tx(locale, 'Settlement activity', 'Actividad de pagos')}</p>
+                <div className="mt-2 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-background-primary-default p-3">
+                    <p className="text-caption-1-medium text-text-secondary">{tx(locale, 'Paid', 'Pagaste')}</p>
+                    <p className="mt-0.5 text-title-1-medium tabular-nums text-text-primary">{stats.settlementsPaidCount}</p>
                   </div>
-                  <div className="rounded-md border border-slate-200 p-3">
-                    <p className="text-xs uppercase tracking-wide text-slate-500">
-                      {tx(locale, 'Received', 'Recibiste')}
-                    </p>
-                    <p className="mt-1 text-xl font-semibold text-slate-900">
-                      {stats.settlementsReceivedCount}
-                    </p>
+                  <div className="rounded-xl bg-background-primary-default p-3">
+                    <p className="text-caption-1-medium text-text-secondary">{tx(locale, 'Received', 'Recibiste')}</p>
+                    <p className="mt-0.5 text-title-1-medium tabular-nums text-text-primary">{stats.settlementsReceivedCount}</p>
                   </div>
                 </div>
-              </article>
+              </Inset>
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-sm font-semibold text-slate-900">
-                  {tx(locale, 'Favorite split style', 'Tu división favorita')}
-                </p>
-                <p className="mt-2 text-sm text-slate-700">
+              <Inset>
+                <p className="text-body-medium text-text-secondary">{tx(locale, 'Favorite split style', 'Tu división favorita')}</p>
+                <p className="mt-1 text-headline-semibold text-text-primary">
                   {stats.favoriteSplitType
                     ? (
                       stats.favoriteSplitType === 'equal'
@@ -230,30 +218,31 @@ export default async function ProfilePage() {
                     )
                     : '—'}
                 </p>
-              </article>
+              </Inset>
 
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-sm font-semibold text-slate-900">
-                  {tx(locale, 'Your biggest expense', 'Tu gasto más grande')}
-                </p>
+              <Inset>
+                <p className="text-body-medium text-text-secondary">{tx(locale, 'Your biggest expense', 'Tu gasto más grande')}</p>
                 {stats.largestExpense ? (
-                  <p className="mt-2 text-sm text-slate-700">
-                    {stats.largestExpense.title} ·{' '}
-                    {formatCurrency(stats.largestExpense.amountCents, stats.largestExpense.currency)} ·{' '}
-                    {formatDate(stats.largestExpense.date, locale)}
-                  </p>
+                  <>
+                    <p className="mt-1 text-headline-semibold text-text-primary">
+                      {formatCurrency(stats.largestExpense.amountCents, stats.largestExpense.currency)}
+                    </p>
+                    <p className="text-caption-1-medium text-text-secondary">
+                      {stats.largestExpense.title} · {formatDate(stats.largestExpense.date, locale)}
+                    </p>
+                  </>
                 ) : (
-                  <p className="mt-2 text-sm text-slate-500">—</p>
+                  <p className="mt-1 text-headline-semibold text-text-tertiary">—</p>
                 )}
-              </article>
+              </Inset>
             </div>
           </div>
         ) : (
-          <p className="mt-4 text-sm text-slate-500">
+          <p className="mt-5 text-body-regular text-text-secondary">
             {tx(locale, 'No stats yet.', 'Aún no hay estadísticas.')}
           </p>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

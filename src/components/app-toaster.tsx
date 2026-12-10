@@ -1,17 +1,7 @@
 'use client';
 
-import { Toaster } from 'sonner';
+import { Toaster } from '@/components/base/toast/toast';
 
 export function AppToaster() {
-  return (
-    <Toaster
-      position="top-center"
-      theme="system"
-      richColors
-      expand={false}
-      toastOptions={{
-        duration: 2600,
-      }}
-    />
-  );
+  return <Toaster position="top-center" duration={2600} limit={3} />;
 }

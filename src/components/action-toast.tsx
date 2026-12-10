@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast } from '@/components/base/toast/toast';
 import { translateMessage, resolveLocale, type Locale } from '@/lib/i18n/shared';
 
 

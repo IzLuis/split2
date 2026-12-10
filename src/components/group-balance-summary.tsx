@@ -1,11 +1,18 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { calculateGroupBalances, type LedgerExpense, type LedgerSettlement } from '@/lib/domain/balances';
 import { formatCurrency } from '@/lib/utils';
 import { tx } from '@/lib/i18n/shared';
 import { toggleGroupCalculationModeAction } from '@/app/(app)/app/groups/[groupId]/actions';
-import { toast } from 'sonner';
+import { sendBalanceReminderAction } from '@/app/(app)/app/groups/[groupId]/reminder-actions';
+import { toast } from '@/components/base/toast/toast';
+import { RiArrowRightLine, RiCheckDoubleLine, RiNotification3Line, RiScales3Line } from '@remixicon/react';
+import { Button } from '@/components/base/buttons/button';
+import { Chip } from '@/components/base/badges/chip';
+import { Switch } from '@/components/base/switch/switch';
+import { Alert, Card, CardHeader } from '@/components/ui/surface';
+import { cx } from '@/utils/cx';
 
 type GroupBalanceSummaryProps = {
   groupId: string;
@@ -18,6 +25,9 @@ type GroupBalanceSummaryProps = {
   defaultCurrency: string;
   unresolvedItemizedCount: number;
   unresolvedItemizedMessage: string;
+  currentUserId: string;
+  /** Members who can get a reminder email (real, active accounts). */
+  remindableUserIds: string[];
 };
 
 export function GroupBalanceSummary({
@@ -31,6 +41,8 @@ export function GroupBalanceSummary({
   defaultCurrency,
   unresolvedItemizedCount,
   unresolvedItemizedMessage,
+  currentUserId,
+  remindableUserIds,
 }: GroupBalanceSummaryProps) {
   const [mode, setMode] = useState<'normal' | 'reduced'>(initialCalculationMode);
   const [isPending, startTransition] = useTransition();
@@ -72,134 +84,170 @@ export function GroupBalanceSummary({
     });
   };
 
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-sm transition-all duration-300 hover:border-slate-300">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-medium text-slate-900">
-            {tx(locale, 'Balance summary', 'Resumen de balances')}
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {tx(
-              locale,
-              'Calculated from all group expenses and settlements.',
-              'Calculado a partir de todos los gastos y pagos del grupo.'
-            )}
-          </p>
-        </div>
+  const [remindingId, setRemindingId] = useState<string | null>(null);
+  const [remindedIds, setRemindedIds] = useState<string[]>([]);
+  const [, startReminder] = useTransition();
 
-        {/* Dynamic calculation toggle */}
-        <div className="flex items-center gap-3">
-          {isOwner ? (
-            <>
-              <span className="text-xs font-medium text-slate-600">
-                {tx(locale, 'Simplify debts', 'Simplificar deudas')}
-              </span>
-              <button
-                type="button"
-                onClick={handleToggle}
-                disabled={isPending}
-                aria-label="Toggle debt simplification"
-                className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:opacity-50"
-                style={{
-                  backgroundColor: mode === 'reduced' ? '#0f172a' : '#cbd5e1',
-                }}
-              >
-                <span
-                  className="inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-250 ease-out"
-                  style={{
-                    transform: mode === 'reduced' ? 'translateX(24px)' : 'translateX(4px)',
-                  }}
-                />
-              </button>
-            </>
+  const handleRemind = (debtorId: string) => {
+    if (remindingId) return;
+    setRemindingId(debtorId);
+    startReminder(async () => {
+      try {
+        const result = await sendBalanceReminderAction(groupId, debtorId);
+        if (result.success) {
+          setRemindedIds((ids) => [...ids, debtorId]);
+          toast.success(result.message);
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error(tx(locale, 'Could not send the reminder.', 'No se pudo enviar el recordatorio.'));
+      } finally {
+        setRemindingId(null);
+      }
+    });
+  };
+
+  const netEntries = Object.entries(summary.netBalances).sort((a, b) => b[1] - a[1]);
+
+  return (
+    <Card>
+      <CardHeader
+        icon={RiScales3Line}
+        title={tx(locale, 'Balance summary', 'Resumen de balances')}
+        description={tx(
+          locale,
+          'Calculated from all group expenses and settlements.',
+          'Calculado a partir de todos los gastos y pagos del grupo.'
+        )}
+        actions={
+          isOwner ? (
+            <Switch
+              size="sm"
+              isSelected={mode === 'reduced'}
+              isDisabled={isPending}
+              onChange={handleToggle}
+              aria-label={tx(locale, 'Toggle debt simplification', 'Activar simplificación de deudas')}
+            >
+              {tx(locale, 'Simplify debts', 'Simplificar deudas')}
+            </Switch>
           ) : (
-            <div className="flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300 transition-all duration-300">
-              <span className={`h-1.5 w-1.5 rounded-full ${mode === 'reduced' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+            <Chip variant="caption" color={mode === 'reduced' ? 'lime' : 'neutral'} className="gap-1.5">
+              <span
+                aria-hidden
+                className={cx('size-1.5 rounded-full bg-current', mode === 'reduced' && 'animate-pulse')}
+              />
               {mode === 'reduced'
                 ? tx(locale, 'Simplified mode (Admin)', 'Simplificación activa (Admin)')
                 : tx(locale, 'Standard mode', 'Modo estándar')}
-            </div>
-          )}
-        </div>
-      </div>
+            </Chip>
+          )
+        }
+      />
 
       {unresolvedItemizedCount > 0 ? (
-        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 transition-all duration-300">
-          {unresolvedItemizedMessage}
-        </p>
+        <Alert tone="warning" className="mt-4">{unresolvedItemizedMessage}</Alert>
       ) : null}
 
-      {/* Statements with elastic-morph micro-animation */}
-      <div className="mt-4 border-t border-slate-100 pt-3">
-        {summary.statements.length === 0 ? (
-          <p className="text-sm text-slate-600 transition-all duration-300">
-            {tx(locale, 'All settled up in this group.', 'Todo está saldado en este grupo.')}
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        {/* Who owes whom, with a soft morph when the calculation mode flips */}
+        <div>
+          <p className="mb-2 text-caption-1-semibold uppercase tracking-wide text-text-tertiary">
+            {tx(locale, 'Who owes whom', 'Quién le debe a quién')}
           </p>
-        ) : (
-          <ul
-            className={`space-y-2.5 transition-all duration-300 ${
-              isTransitioning
-                ? 'translate-y-1 scale-[0.985] opacity-40 blur-[0.5px]'
-                : 'translate-y-0 scale-100 opacity-100 blur-0'
-            }`}
-          >
-            {summary.statements.map((statement) => (
-              <li
-                key={`${statement.fromUserId}-${statement.toUserId}`}
-                className="flex items-center justify-between rounded-lg bg-slate-50/50 px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50"
-              >
-                <span>
-                  <span className="font-semibold text-slate-900">
-                    {memberMap[statement.fromUserId] || tx(locale, 'Unknown', 'Desconocido')}
-                  </span>{' '}
-                  {locale === 'es' ? 'debe a' : 'owes'}{' '}
-                  <span className="font-semibold text-slate-900">
-                    {memberMap[statement.toUserId] || tx(locale, 'Unknown', 'Desconocido')}
-                  </span>
-                </span>
-                <span className="font-bold text-slate-950 bg-slate-100 px-2 py-0.5 rounded">
-                  {formatCurrency(statement.amountCents, defaultCurrency)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {/* Net Balances breakdown */}
-      <div
-        className={`mt-4 grid gap-2.5 sm:grid-cols-2 transition-all duration-300 ${
-          isTransitioning
-            ? 'scale-[0.99] opacity-70'
-            : 'scale-100 opacity-100'
-        }`}
-      >
-        {Object.entries(summary.netBalances)
-          .sort((a, b) => b[1] - a[1])
-          .map(([userId, balance]) => (
-            <div
-              key={userId}
-              className={`rounded-lg border p-3 text-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xs ${
-                balance >= 0
-                  ? 'border-emerald-100 bg-emerald-50/15'
-                  : 'border-rose-100 bg-rose-50/15'
-              }`}
-            >
-              <p className="font-semibold text-slate-900">
-                {memberMap[userId] || tx(locale, 'Unknown', 'Desconocido')}
-              </p>
-              <p
-                className={`mt-0.5 font-medium ${
-                  balance >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                }`}
-              >
-                {balance >= 0 ? tx(locale, 'Gets back ', 'Recibe ') : tx(locale, 'Owes ', 'Debe ')}
-                {formatCurrency(Math.abs(balance), defaultCurrency)}
+          {summary.statements.length === 0 ? (
+            <div className="flex items-center gap-2.5 rounded-2xl bg-background-secondary-default px-4 py-3">
+              <RiCheckDoubleLine className="size-5 text-status-lime-text" aria-hidden />
+              <p className="text-body-medium text-text-primary">
+                {tx(locale, 'All settled up in this group.', 'Todo está saldado en este grupo.')}
               </p>
             </div>
-          ))}
+          ) : (
+            <ul
+              className={cx(
+                'flex flex-col gap-2 transition-all duration-300',
+                isTransitioning
+                  ? 'translate-y-1 scale-[0.985] opacity-40 blur-[0.5px]'
+                  : 'translate-y-0 scale-100 opacity-100 blur-0',
+              )}
+            >
+              {summary.statements.map((statement) => (
+                <li
+                  key={`${statement.fromUserId}-${statement.toUserId}`}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-background-secondary-default px-4 py-3"
+                >
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-body-regular text-text-secondary">
+                    <span className="text-body-semibold text-text-primary">
+                      {memberMap[statement.fromUserId] || tx(locale, 'Unknown', 'Desconocido')}
+                    </span>
+                    <RiArrowRightLine className="size-4 text-foreground-icon-tertiary rtl:-scale-x-100" aria-label={locale === 'es' ? 'debe a' : 'owes'} />
+                    <span className="text-body-semibold text-text-primary">
+                      {memberMap[statement.toUserId] || tx(locale, 'Unknown', 'Desconocido')}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-body-bold tabular-nums text-text-primary">
+                      {formatCurrency(statement.amountCents, defaultCurrency)}
+                    </span>
+                    {statement.toUserId === currentUserId && remindableUserIds.includes(statement.fromUserId) ? (
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        leadingIcon={RiNotification3Line}
+                        isDisabled={remindingId !== null || remindedIds.includes(statement.fromUserId)}
+                        onPress={() => handleRemind(statement.fromUserId)}
+                        aria-label={tx(
+                          locale,
+                          `Email ${memberMap[statement.fromUserId] ?? ''} a reminder`,
+                          `Mandar recordatorio por correo a ${memberMap[statement.fromUserId] ?? ''}`,
+                        )}
+                      >
+                        {remindedIds.includes(statement.fromUserId)
+                          ? tx(locale, 'Reminded', 'Recordado')
+                          : remindingId === statement.fromUserId
+                            ? tx(locale, 'Sending…', 'Enviando…')
+                            : tx(locale, 'Remind', 'Recordar')}
+                      </Button>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Net balances per member */}
+        <div>
+          <p className="mb-2 text-caption-1-semibold uppercase tracking-wide text-text-tertiary">
+            {tx(locale, 'Net balances', 'Balances netos')}
+          </p>
+          <ul
+            className={cx(
+              'flex flex-col divide-y divide-separator-border rounded-2xl border border-border-button-default transition-all duration-300',
+              isTransitioning ? 'scale-[0.99] opacity-70' : 'scale-100 opacity-100',
+            )}
+          >
+            {netEntries.map(([userId, balance]) => {
+              const positive = balance >= 0;
+              return (
+                <li key={userId} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <span className="truncate text-body-medium text-text-primary">
+                    {memberMap[userId] || tx(locale, 'Unknown', 'Desconocido')}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <span className="text-caption-1-medium text-text-tertiary">
+                      {positive ? tx(locale, 'Gets back', 'Recibe') : tx(locale, 'Owes', 'Debe')}
+                    </span>
+                    <Chip variant="bold" color={positive ? 'lime' : 'rose'} className="tabular-nums">
+                      {formatCurrency(Math.abs(balance), defaultCurrency)}
+                    </Chip>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
-    </section>
+    </Card>
   );
 }

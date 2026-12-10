@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { tx, type Locale } from '@/lib/i18n/shared';
 import type { ReceiptOcrResult } from '@/lib/receipt-ocr';
+import { RiScan2Line } from '@remixicon/react';
+import { Chip } from '@/components/base/badges/chip';
+import { Button } from '@/components/base/buttons/button';
+import { Spinner } from '@/components/base/spinner/spinner';
+import { Alert } from '@/components/ui/surface';
 
 type OcrResponse = {
   receipt?: ReceiptOcrResult;
@@ -102,41 +107,53 @@ export function ReceiptOcrUploader({
   }
 
   return (
-    <section className="space-y-2 rounded-md border border-slate-200 p-3">
-      <p className="text-sm font-medium text-slate-700">{tx(locale, 'Receipt OCR (beta)', 'OCR de Ticket (beta)')}</p>
+    <section className="flex flex-col gap-3 rounded-2xl border border-dashed border-border-button-hover bg-background-secondary-default p-4">
+      <div className="flex items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background-primary-default shadow-xs">
+          <RiScan2Line className="size-5 text-foreground-icon-primary" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-body-semibold text-text-primary">
+            {tx(locale, 'Receipt OCR', 'OCR de Ticket')}
+            <Chip variant="caption" color="blue">beta</Chip>
+          </p>
+          <p className="text-caption-1-medium text-text-secondary">
+            {tx(
+              locale,
+              'Upload a receipt photo to auto-fill an itemized expense with detected items and totals. A short cooldown helps avoid duplicate scans.',
+              'Sube una foto del ticket para autocompletar un gasto itemizado con artículos y totales detectados. Un pequeño enfriamiento ayuda a evitar escaneos duplicados.',
+            )}
+          </p>
+        </div>
+      </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
-          className="block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-1.5 file:text-sm file:text-slate-700"
+          className="ui-file block w-full min-w-0 text-body-regular text-text-secondary"
         />
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="small"
           onClick={handleScan}
           disabled={isLoading || cooldownSeconds > 0}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+          leadingIcon={isLoading ? undefined : RiScan2Line}
+          className="shrink-0"
         >
-          {isLoading
-            ? tx(locale, 'Scanning...', 'Escaneando...')
-            : cooldownSeconds > 0
-              ? tx(locale, `Wait ${cooldownSeconds}s`, `Espera ${cooldownSeconds}s`)
-              : tx(locale, 'Scan receipt', 'Escanear ticket')}
-        </button>
+          <span className="inline-flex items-center gap-1.5">
+            {isLoading ? <Spinner size="xs" aria-hidden /> : null}
+            {isLoading
+              ? tx(locale, 'Scanning...', 'Escaneando...')
+              : cooldownSeconds > 0
+                ? tx(locale, `Wait ${cooldownSeconds}s`, `Espera ${cooldownSeconds}s`)
+                : tx(locale, 'Scan receipt', 'Escanear ticket')}
+          </span>
+        </Button>
       </div>
-      <p className="text-xs text-slate-500">
-        {tx(
-          locale,
-          'Upload a receipt photo to auto-fill an itemized expense with detected items and totals. A short cooldown helps avoid duplicate scans.',
-          'Sube una foto del ticket para autocompletar un gasto itemizado con artículos y totales detectados. Un pequeño enfriamiento ayuda a evitar escaneos duplicados.',
-        )}
-      </p>
-      {error ? (
-        <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>
-      ) : null}
-      {info ? (
-        <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{info}</p>
-      ) : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      {info ? <Alert tone="success">{info}</Alert> : null}
     </section>
   );
 }
