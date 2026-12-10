@@ -27,6 +27,7 @@ import {
 } from './actions';
 import type { ExpenseEvent, GroupMember, SplitType } from '@/lib/types';
 import { formatMemberLabel } from '@/lib/utils';
+import { MemberDot } from '@/components/member-avatar';
 
 function MemberRow({
   member,
@@ -50,6 +51,7 @@ function MemberRow({
           name={`participant_${member.user_id}_included`}
           defaultChecked={participantState?.included ?? false}
         />
+        <MemberDot colorIndex={member.color_index} />
         {formatMemberLabel(member.profiles, locale)}
       </label>
       <input

@@ -1,6 +1,7 @@
 import { calculateGroupBalances } from '@/lib/domain/balances';
 import type { ExpenseWithParticipants, GroupMember, SettlementWithProfiles } from '@/lib/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { loadMemberColorIndexes, resolveMemberColorIndex } from '@/lib/member-colors';
 
 type GroupListItem = {
   id: string;
@@ -226,6 +227,11 @@ export async function getGroupMembers(
       | null;
   }>;
 
+  const colorByUser = await loadMemberColorIndexes(
+    supabase,
+    members.map((member) => member.user_id as string),
+  );
+
   return members.map((member) => {
     const rawProfile = Array.isArray(member.profiles)
       ? (member.profiles[0] as { full_name: string | null; email: string; is_dummy?: boolean } | undefined) ?? null
@@ -234,6 +240,7 @@ export async function getGroupMembers(
     return {
       user_id: member.user_id as string,
       role: member.role as 'owner' | 'member',
+      color_index: colorByUser.get(member.user_id as string) ?? resolveMemberColorIndex(member.user_id as string),
       invited_at: (member.invited_at as string | null) ?? null,
       accepted_at: (member.accepted_at as string | null) ?? null,
       profiles: rawProfile
@@ -320,29 +327,26 @@ export async function getGroupSettlements(
   supabase: SupabaseClient,
   groupId: string,
 ): Promise<SettlementWithProfiles[]> {
-  const { data, error } = await supabase
-    .from('settlements')
-    .select(
-      `
-      id,
-      amount_cents,
-      currency,
-      settled_on,
-      note,
-      created_at,
-      payer_id,
-      receiver_id
-    `,
-    )
-    .eq('group_id', groupId)
-    .order('settled_on', { ascending: false })
-    .order('created_at', { ascending: false });
+  const baseColumns = 'id, amount_cents, currency, settled_on, note, created_at, payer_id, receiver_id';
+  const query = (columns: string) =>
+    supabase
+      .from('settlements')
+      .select(columns)
+      .eq('group_id', groupId)
+      .order('settled_on', { ascending: false })
+      .order('created_at', { ascending: false });
+
+  let { data, error } = await query(`${baseColumns}, settled_via`);
+  if (error?.message.includes('settled_via')) {
+    // Migration 032 not applied yet.
+    ({ data, error } = await query(baseColumns));
+  }
 
   if (error) {
     throw new Error(`Could not load settlements: ${error.message}`);
   }
 
-  return (data ?? []) as SettlementWithProfiles[];
+  return (data ?? []) as unknown as SettlementWithProfiles[];
 }
 
 export async function getGroupBalanceSummary(

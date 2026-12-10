@@ -1,10 +1,11 @@
 import { ensureProfileAndClient } from '@/lib/auth';
 import { getFriendProfiles, type FriendProfile } from '@/lib/friends';
-import { getGroup, getGroupMembers } from '@/lib/group-data';
+import { getGroup, getGroupBalanceSummary, getGroupMembers } from '@/lib/group-data';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { redirect } from 'next/navigation';
 import { EditGroupForm } from './edit-form';
 import { updateGroupAction, type EditGroupFormState } from './actions';
+import { SettleAllCard, type PendingDebt } from './settle-all-card';
 
 export default async function EditGroupPage({
   params,
@@ -97,6 +98,26 @@ export default async function EditGroupPage({
 
   const boundUpdate = updateGroupAction.bind(null, groupId);
 
+  const isOwner = members.some((member) => member.user_id === user.id && member.role === 'owner');
+  let pendingDebts: PendingDebt[] = [];
+  if (isOwner) {
+    const summary = await getGroupBalanceSummary(supabase, groupId, group.calculation_mode ?? 'normal');
+    const memberById = new Map(members.map((member) => [member.user_id, member]));
+    const nameOf = (userId: string) => {
+      const member = memberById.get(userId);
+      return member?.profiles?.full_name?.trim() || member?.profiles?.email || '?';
+    };
+    pendingDebts = summary.statements
+      .filter((statement) => statement.amountCents > 0)
+      .map((statement) => ({
+        fromName: nameOf(statement.fromUserId),
+        fromColor: memberById.get(statement.fromUserId)?.color_index ?? 0,
+        toName: nameOf(statement.toUserId),
+        toColor: memberById.get(statement.toUserId)?.color_index ?? 0,
+        amountCents: statement.amountCents,
+      }));
+  }
+
   return (
     <EditGroupForm
       groupId={groupId}
@@ -105,6 +126,14 @@ export default async function EditGroupPage({
       availableProfiles={availableProfiles}
       dummyMembers={dummyMembers}
       replacementProfiles={replacementProfiles}
+      settleAllSlot={isOwner ? (
+        <SettleAllCard
+          groupId={groupId}
+          pending={pendingDebts}
+          currency={(group.default_currency ?? 'USD').toUpperCase()}
+          locale={locale}
+        />
+      ) : undefined}
       locale={locale}
     />
   );

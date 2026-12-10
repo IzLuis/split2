@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, type ReactNode } from 'react';
 import { useActionToast } from '@/components/action-toast';
 import { FormSubmit } from '@/components/form-submit';
 import { PageHeader } from '@/components/page-header';
@@ -28,6 +28,7 @@ export function EditGroupForm({
   availableProfiles,
   dummyMembers,
   replacementProfiles,
+  settleAllSlot,
   locale,
 }: {
   groupId: string;
@@ -36,6 +37,7 @@ export function EditGroupForm({
   availableProfiles: FriendProfile[];
   dummyMembers: GroupMember[];
   replacementProfiles: FriendProfile[];
+  settleAllSlot?: ReactNode;
   locale: Locale;
 }) {
   const [state, formAction] = useActionState(updateAction, initialState);
@@ -185,6 +187,8 @@ export function EditGroupForm({
           </FormSubmit>
         </div>
       </form>
+
+      {settleAllSlot}
 
       <form
         action={deleteAction}

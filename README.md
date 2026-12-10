@@ -145,6 +145,19 @@ on the profile page). Without `RESEND_API_KEY`, emails are printed to the server
 
 Requires `supabase/migrations/031_email_notifications.sql` and `SUPABASE_SERVICE_ROLE_KEY`.
 
+"Settle all debts" (group settings, owner only) records every pending payment at once and sends
+no email; those payments show a "Settled all from settings" chip in the group's activity.
+
+## Member colors
+Every person has one color (`profiles.color_index`, 10 slots) used in every group they belong to,
+assigned round-robin at sign-up and changeable on the profile page. Settle-all and member colors need
+`supabase/migrations/032_settle_all_and_member_colors.sql`; before it runs, colors fall back to a
+stable hash of the user id.
+
+## Install as an app
+`src/app/manifest.ts` plus the icons in `public/` make Split2 installable (Chrome's "Install app",
+or "Add to Home Screen" on a phone). Start URL is `/app`.
+
 ## Local Setup
 1. Install deps:
 ```bash

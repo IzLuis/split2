@@ -6,7 +6,7 @@ import {
   RiHand,
   RiTeamLine,
 } from '@remixicon/react';
-import { Avatar } from '@/components/base/avatar/avatar';
+import { MemberAvatar } from '@/components/member-avatar';
 import { Chip } from '@/components/base/badges/chip';
 import { Button } from '@/components/base/buttons/button';
 import { PageHeader } from '@/components/page-header';
@@ -31,6 +31,7 @@ export default async function ExpenseDetailPage({
   const memberMap = new Map(
     members.map((member) => [member.user_id, formatMemberLabel(member.profiles, locale)]),
   );
+  const colorByUser = new Map(members.map((member) => [member.user_id, member.color_index]));
 
   const { data: expense, error } = await supabase
     .from('expenses')
@@ -470,7 +471,7 @@ export default async function ExpenseDetailPage({
                 const name = memberMap.get(participant.user_id) || tx(locale, 'Unknown', 'Desconocido');
                 const summaryRow = (
                   <div className="flex items-center gap-3">
-                    <Avatar size="md" color="blue" initials={(name.trim()[0] ?? '?').toUpperCase()} />
+                    <MemberAvatar name={name} colorIndex={colorByUser.get(participant.user_id) ?? 0} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-body-semibold text-text-primary">{name}</p>
                       <p className="text-caption-1-medium text-text-secondary">

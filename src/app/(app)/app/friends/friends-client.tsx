@@ -12,7 +12,8 @@ import {
   RiUserHeartLine,
   RiUserUnfollowLine,
 } from '@remixicon/react';
-import { Avatar } from '@/components/base/avatar/avatar';
+import { MemberAvatar } from '@/components/member-avatar';
+import { resolveMemberColorIndex } from '@/lib/member-colors';
 import { Counter } from '@/components/base/badges/counter';
 import { Button } from '@/components/base/buttons/button';
 import { Field, TextInput } from '@/components/ui/form-controls';
@@ -191,7 +192,7 @@ function PersonRow({ friend, meta }: { friend: FriendProfile; meta?: string }) {
   const label = friendLabel(friend);
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <Avatar size="md" color="blue" initials={(label.trim()[0] ?? '?').toUpperCase()} />
+      <MemberAvatar name={label} colorIndex={resolveMemberColorIndex(friend.id, friend.color_index)} />
       <div className="min-w-0">
         <p className="truncate text-body-semibold text-text-primary">{label}</p>
         <p className="truncate text-caption-1-medium text-text-secondary" dir="ltr">{friendHandle(friend)}</p>

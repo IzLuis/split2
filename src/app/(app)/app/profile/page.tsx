@@ -19,6 +19,10 @@ import type { ProfileFormState } from './actions';
 import { ProfileForm } from './profile-form';
 import { NotificationSettingsForm } from './notification-settings-form';
 import type { NotificationSettingsState } from './notification-actions';
+import { MemberColorPicker } from './member-color-picker';
+import { ProfileCharts } from './profile-charts';
+import { AnimatedNumber } from '@/components/animated-number';
+import { loadMemberColorIndexes } from '@/lib/member-colors';
 
 export default async function ProfilePage() {
   const locale = await getRequestLocale();
@@ -61,6 +65,8 @@ export default async function ProfilePage() {
         preferredLocale: emailPrefs?.preferred_locale ? resolveLocale(emailPrefs.preferred_locale) : locale,
       },
     };
+
+  const myColor = (await loadMemberColorIndexes(supabase, [user.id])).get(user.id) ?? 0;
 
   let statsError: string | null = null;
   let stats: Awaited<ReturnType<typeof getProfileStats>> | null = null;
@@ -113,6 +119,12 @@ export default async function ProfilePage() {
         <NotificationSettingsForm initialState={notificationState} locale={locale} />
       ) : null}
 
+      <MemberColorPicker
+        initialColor={myColor}
+        name={profile?.full_name || profile?.username || user.email || '?'}
+        locale={locale}
+      />
+
       <Card>
         <CardHeader
           icon={RiDashboard3Line}
@@ -129,11 +141,18 @@ export default async function ProfilePage() {
         ) : stats ? (
           <div className="mt-5 flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatTile icon={RiGroupLine} label={tx(locale, 'Active groups', 'Grupos activos')} value={stats.groupsCount} />
-              <StatTile icon={RiVipCrown2Line} label={tx(locale, 'Groups owned', 'Grupos que administras')} value={stats.ownedGroupsCount} />
-              <StatTile icon={RiReceiptLine} label={tx(locale, 'Expenses created', 'Gastos creados')} value={stats.createdExpensesCount} />
-              <StatTile icon={RiScan2Line} label={tx(locale, 'OCR scans', 'Escaneos OCR')} value={stats.ocrScansCount} />
+              <StatTile icon={RiGroupLine} label={tx(locale, 'Active groups', 'Grupos activos')} value={<AnimatedNumber value={stats.groupsCount} />} />
+              <StatTile icon={RiVipCrown2Line} label={tx(locale, 'Groups owned', 'Grupos que administras')} value={<AnimatedNumber value={stats.ownedGroupsCount} />} />
+              <StatTile icon={RiReceiptLine} label={tx(locale, 'Expenses created', 'Gastos creados')} value={<AnimatedNumber value={stats.createdExpensesCount} />} />
+              <StatTile icon={RiScan2Line} label={tx(locale, 'OCR scans', 'Escaneos OCR')} value={<AnimatedNumber value={stats.ocrScansCount} />} />
             </div>
+
+            <ProfileCharts
+              monthlyByCurrency={stats.monthlyByCurrency}
+              sharesByGroup={stats.sharesByGroup}
+              splitTypeCounts={stats.splitTypeCounts}
+              locale={locale}
+            />
 
             <div className="grid gap-3 lg:grid-cols-3">
               <Inset>
@@ -194,32 +213,17 @@ export default async function ProfilePage() {
                 <div className="mt-2 grid grid-cols-2 gap-3">
                   <div className="rounded-xl bg-background-primary-default p-3">
                     <p className="text-caption-1-medium text-text-secondary">{tx(locale, 'Paid', 'Pagaste')}</p>
-                    <p className="mt-0.5 text-title-1-medium tabular-nums text-text-primary">{stats.settlementsPaidCount}</p>
+                    <AnimatedNumber value={stats.settlementsPaidCount} className="mt-0.5 block text-title-1-medium tabular-nums text-text-primary" />
                   </div>
                   <div className="rounded-xl bg-background-primary-default p-3">
                     <p className="text-caption-1-medium text-text-secondary">{tx(locale, 'Received', 'Recibiste')}</p>
-                    <p className="mt-0.5 text-title-1-medium tabular-nums text-text-primary">{stats.settlementsReceivedCount}</p>
+                    <AnimatedNumber value={stats.settlementsReceivedCount} className="mt-0.5 block text-title-1-medium tabular-nums text-text-primary" />
                   </div>
                 </div>
               </Inset>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2">
-              <Inset>
-                <p className="text-body-medium text-text-secondary">{tx(locale, 'Favorite split style', 'Tu división favorita')}</p>
-                <p className="mt-1 text-headline-semibold text-text-primary">
-                  {stats.favoriteSplitType
-                    ? (
-                      stats.favoriteSplitType === 'equal'
-                        ? tx(locale, 'Equal split', 'División igual')
-                        : stats.favoriteSplitType === 'custom'
-                          ? tx(locale, 'Custom amounts', 'Montos personalizados')
-                          : tx(locale, 'Percentages', 'Porcentajes')
-                    )
-                    : '—'}
-                </p>
-              </Inset>
-
+            <div className="grid gap-3">
               <Inset>
                 <p className="text-body-medium text-text-secondary">{tx(locale, 'Your biggest expense', 'Tu gasto más grande')}</p>
                 {stats.largestExpense ? (

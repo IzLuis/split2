@@ -1,5 +1,6 @@
 import {
   RiBarChartBoxLine,
+  RiLineChartLine,
   RiExchangeDollarLine,
   RiFileList3Line,
   RiFireLine,
@@ -25,6 +26,8 @@ import {
   sortCurrencyTotals,
 } from '@/lib/stats';
 import { formatCurrency } from '@/lib/utils';
+import { AnimatedNumber } from '@/components/animated-number';
+import { AdminActivityChart, AdminRankedBars } from './admin-charts';
 
 export default async function AdminStatsPage() {
   const locale = await getRequestLocale();
@@ -73,15 +76,26 @@ export default async function AdminStatsPage() {
       ) : stats ? (
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile icon={RiUserLine} label={tx(locale, 'Users', 'Usuarios')} value={stats.usersCount} />
-            <StatTile icon={RiGhostLine} label={tx(locale, 'Placeholder users', 'Usuarios temporales')} value={stats.dummyUsersCount} />
-            <StatTile icon={RiGroupLine} label={tx(locale, 'Groups', 'Grupos')} value={stats.groupsCount} />
-            <StatTile icon={RiTeamLine} label={tx(locale, 'Active memberships', 'Membresías activas')} value={stats.activeMembershipsCount} />
-            <StatTile icon={RiReceiptLine} label={tx(locale, 'Expenses', 'Gastos')} value={stats.expensesCount} />
-            <StatTile icon={RiFileList3Line} label={tx(locale, 'Itemized expenses', 'Gastos itemizados')} value={stats.itemizedExpensesCount} />
-            <StatTile icon={RiExchangeDollarLine} label={tx(locale, 'Settlements', 'Pagos')} value={stats.settlementsCount} />
-            <StatTile icon={RiScan2Line} label={tx(locale, 'OCR scans', 'Escaneos OCR')} value={stats.ocrScansCount} />
+            <StatTile icon={RiUserLine} label={tx(locale, 'Users', 'Usuarios')} value={<AnimatedNumber value={stats.usersCount} />} />
+            <StatTile icon={RiGhostLine} label={tx(locale, 'Placeholder users', 'Usuarios temporales')} value={<AnimatedNumber value={stats.dummyUsersCount} />} />
+            <StatTile icon={RiGroupLine} label={tx(locale, 'Groups', 'Grupos')} value={<AnimatedNumber value={stats.groupsCount} />} />
+            <StatTile icon={RiTeamLine} label={tx(locale, 'Active memberships', 'Membresías activas')} value={<AnimatedNumber value={stats.activeMembershipsCount} />} />
+            <StatTile icon={RiReceiptLine} label={tx(locale, 'Expenses', 'Gastos')} value={<AnimatedNumber value={stats.expensesCount} />} />
+            <StatTile icon={RiFileList3Line} label={tx(locale, 'Itemized expenses', 'Gastos itemizados')} value={<AnimatedNumber value={stats.itemizedExpensesCount} />} />
+            <StatTile icon={RiExchangeDollarLine} label={tx(locale, 'Settlements', 'Pagos')} value={<AnimatedNumber value={stats.settlementsCount} />} />
+            <StatTile icon={RiScan2Line} label={tx(locale, 'OCR scans', 'Escaneos OCR')} value={<AnimatedNumber value={stats.ocrScansCount} />} />
           </div>
+
+          <Card>
+            <CardHeader
+              icon={RiLineChartLine}
+              title={tx(locale, 'Activity, last 12 months', 'Actividad, últimos 12 meses')}
+              description={tx(locale, 'Records created per month across the app.', 'Registros por mes en toda la app.')}
+            />
+            <div className="mt-5">
+              <AdminActivityChart monthlyActivity={stats.monthlyActivity} locale={locale} />
+            </div>
+          </Card>
 
           <div className="grid gap-6 md:grid-cols-2">
             <Card>
@@ -121,46 +135,33 @@ export default async function AdminStatsPage() {
           <div className="grid gap-6 md:grid-cols-2">
             <Card>
               <CardHeader icon={RiTrophyLine} title={tx(locale, 'Top spenders', 'Mayores gastadores')} />
-              {stats.topSpenders.length === 0 ? (
-                <p className="mt-4 text-body-regular text-text-tertiary">—</p>
-              ) : (
-                <ol className="mt-4 flex flex-col divide-y divide-separator-border">
-                  {stats.topSpenders.map((spender, index) => (
-                    <li key={spender.userId} className="flex items-center gap-3 py-2.5">
-                      <span className="w-5 text-caption-1-semibold tabular-nums text-text-tertiary">{index + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-body-semibold text-text-primary">{spender.label}</p>
-                        <p className="text-caption-1-medium text-text-secondary">
-                          {spender.expensesCount} {tx(locale, 'expenses', 'gastos')}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-body-medium tabular-nums text-text-primary">{totalsLine(spender.totalsByCurrency)}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
+              <div className="mt-5">
+                <AdminRankedBars
+                  locale={locale}
+                  items={stats.topSpenders.map((spender) => ({
+                    key: spender.userId,
+                    label: spender.label,
+                    value: spender.expensesCount,
+                    detail: totalsLine(spender.totalsByCurrency),
+                  }))}
+                />
+              </div>
             </Card>
 
             <Card>
               <CardHeader icon={RiFireLine} title={tx(locale, 'Busiest groups', 'Grupos más activos')} />
-              {stats.busiestGroups.length === 0 ? (
-                <p className="mt-4 text-body-regular text-text-tertiary">—</p>
-              ) : (
-                <ol className="mt-4 flex flex-col divide-y divide-separator-border">
-                  {stats.busiestGroups.map((group, index) => (
-                    <li key={group.groupId} className="flex items-center gap-3 py-2.5">
-                      <span className="w-5 text-caption-1-semibold tabular-nums text-text-tertiary">{index + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-body-semibold text-text-primary">{group.label}</p>
-                        <p className="text-caption-1-medium text-text-secondary">
-                          {group.expensesCount} {tx(locale, 'expenses', 'gastos')}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-body-medium tabular-nums text-text-primary">{totalsLine(group.totalsByCurrency)}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
+              <div className="mt-5">
+                <AdminRankedBars
+                  locale={locale}
+                  barClassName="bg-chart-3"
+                  items={stats.busiestGroups.map((group) => ({
+                    key: group.groupId,
+                    label: group.label,
+                    value: group.expensesCount,
+                    detail: totalsLine(group.totalsByCurrency),
+                  }))}
+                />
+              </div>
             </Card>
           </div>
         </div>
