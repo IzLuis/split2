@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { getRequestLocale } from '@/lib/i18n/server';
 
 async function getCurrentUserAndClient() {
   const supabase = await createSupabaseServerClient();
@@ -70,13 +71,22 @@ export async function ensureProfileAndClient() {
 
   try {
     const admin = createSupabaseAdminClient();
-    await admin
-      .from('group_members')
-      .update({ accepted_at: new Date().toISOString() })
-      .eq('user_id', user.id)
-      .is('accepted_at', null);
+    const locale = await getRequestLocale();
+    await Promise.all([
+      admin
+        .from('group_members')
+        .update({ accepted_at: new Date().toISOString() })
+        .eq('user_id', user.id)
+        .is('accepted_at', null),
+      // Remember the browser language once, so emails to this person use it.
+      admin
+        .from('profiles')
+        .update({ preferred_locale: locale })
+        .eq('id', user.id)
+        .is('preferred_locale', null),
+    ]);
   } catch {
-    // Ignore if service-role key is missing; membership acceptance updates are best-effort.
+    // Ignore if service-role key is missing; these updates are best-effort.
   }
 
   return { user, supabase };

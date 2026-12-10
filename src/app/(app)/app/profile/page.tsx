@@ -12,11 +12,13 @@ import { LinkButton } from '@/components/ui/link-button';
 import { Alert, Card, CardHeader, Inset, StatTile } from '@/components/ui/surface';
 import { ensureProfileAndClient } from '@/lib/auth';
 import { getRequestLocale } from '@/lib/i18n/server';
-import { tx } from '@/lib/i18n/shared';
+import { resolveLocale, tx } from '@/lib/i18n/shared';
 import { getProfileStats, isIzLuisAdmin, sortCurrencyTotals } from '@/lib/stats';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import type { ProfileFormState } from './actions';
 import { ProfileForm } from './profile-form';
+import { NotificationSettingsForm } from './notification-settings-form';
+import type { NotificationSettingsState } from './notification-actions';
 
 export default async function ProfilePage() {
   const locale = await getRequestLocale();
@@ -40,6 +42,25 @@ export default async function ProfilePage() {
       username: profile?.username ?? '',
     },
   };
+
+  // Separate query so the page still works before migration 031 adds these columns.
+  const { data: emailPrefs, error: emailPrefsError } = await supabase
+    .from('profiles')
+    .select('email_notifications, preferred_locale')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const notificationState: NotificationSettingsState | null = emailPrefsError
+    ? null
+    : {
+      error: null,
+      success: null,
+      timestamp: 0,
+      values: {
+        emailNotifications: emailPrefs?.email_notifications !== false,
+        preferredLocale: emailPrefs?.preferred_locale ? resolveLocale(emailPrefs.preferred_locale) : locale,
+      },
+    };
 
   let statsError: string | null = null;
   let stats: Awaited<ReturnType<typeof getProfileStats>> | null = null;
@@ -87,6 +108,10 @@ export default async function ProfilePage() {
       />
 
       <ProfileForm initialState={initialState} email={user.email ?? ''} locale={locale} />
+
+      {notificationState ? (
+        <NotificationSettingsForm initialState={notificationState} locale={locale} />
+      ) : null}
 
       <Card>
         <CardHeader

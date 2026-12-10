@@ -197,6 +197,10 @@ export default async function GroupDetailPage({
         defaultCurrency={group.default_currency || 'USD'}
         unresolvedItemizedCount={unresolvedItemized.length}
         unresolvedItemizedMessage={unresolvedItemizedMessage}
+        currentUserId={user.id}
+        remindableUserIds={members
+          .filter((member) => !member.profiles?.is_dummy && !(member.invited_at && !member.accepted_at))
+          .map((member) => member.user_id)}
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">

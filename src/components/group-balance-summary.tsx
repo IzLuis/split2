@@ -5,8 +5,10 @@ import { calculateGroupBalances, type LedgerExpense, type LedgerSettlement } fro
 import { formatCurrency } from '@/lib/utils';
 import { tx } from '@/lib/i18n/shared';
 import { toggleGroupCalculationModeAction } from '@/app/(app)/app/groups/[groupId]/actions';
+import { sendBalanceReminderAction } from '@/app/(app)/app/groups/[groupId]/reminder-actions';
 import { toast } from '@/components/base/toast/toast';
-import { RiArrowRightLine, RiCheckDoubleLine, RiScales3Line } from '@remixicon/react';
+import { RiArrowRightLine, RiCheckDoubleLine, RiNotification3Line, RiScales3Line } from '@remixicon/react';
+import { Button } from '@/components/base/buttons/button';
 import { Chip } from '@/components/base/badges/chip';
 import { Switch } from '@/components/base/switch/switch';
 import { Alert, Card, CardHeader } from '@/components/ui/surface';
@@ -23,6 +25,9 @@ type GroupBalanceSummaryProps = {
   defaultCurrency: string;
   unresolvedItemizedCount: number;
   unresolvedItemizedMessage: string;
+  currentUserId: string;
+  /** Members who can get a reminder email (real, active accounts). */
+  remindableUserIds: string[];
 };
 
 export function GroupBalanceSummary({
@@ -36,6 +41,8 @@ export function GroupBalanceSummary({
   defaultCurrency,
   unresolvedItemizedCount,
   unresolvedItemizedMessage,
+  currentUserId,
+  remindableUserIds,
 }: GroupBalanceSummaryProps) {
   const [mode, setMode] = useState<'normal' | 'reduced'>(initialCalculationMode);
   const [isPending, startTransition] = useTransition();
@@ -73,6 +80,30 @@ export function GroupBalanceSummary({
         toast.error(
           tx(locale, `Error updating calculation mode: ${errMsg}`, `Error al actualizar el modo: ${errMsg}`)
         );
+      }
+    });
+  };
+
+  const [remindingId, setRemindingId] = useState<string | null>(null);
+  const [remindedIds, setRemindedIds] = useState<string[]>([]);
+  const [, startReminder] = useTransition();
+
+  const handleRemind = (debtorId: string) => {
+    if (remindingId) return;
+    setRemindingId(debtorId);
+    startReminder(async () => {
+      try {
+        const result = await sendBalanceReminderAction(groupId, debtorId);
+        if (result.success) {
+          setRemindedIds((ids) => [...ids, debtorId]);
+          toast.success(result.message);
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error(tx(locale, 'Could not send the reminder.', 'No se pudo enviar el recordatorio.'));
+      } finally {
+        setRemindingId(null);
       }
     });
   };
@@ -154,8 +185,30 @@ export function GroupBalanceSummary({
                       {memberMap[statement.toUserId] || tx(locale, 'Unknown', 'Desconocido')}
                     </span>
                   </span>
-                  <span className="shrink-0 text-body-bold tabular-nums text-text-primary">
-                    {formatCurrency(statement.amountCents, defaultCurrency)}
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-body-bold tabular-nums text-text-primary">
+                      {formatCurrency(statement.amountCents, defaultCurrency)}
+                    </span>
+                    {statement.toUserId === currentUserId && remindableUserIds.includes(statement.fromUserId) ? (
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        leadingIcon={RiNotification3Line}
+                        isDisabled={remindingId !== null || remindedIds.includes(statement.fromUserId)}
+                        onPress={() => handleRemind(statement.fromUserId)}
+                        aria-label={tx(
+                          locale,
+                          `Email ${memberMap[statement.fromUserId] ?? ''} a reminder`,
+                          `Mandar recordatorio por correo a ${memberMap[statement.fromUserId] ?? ''}`,
+                        )}
+                      >
+                        {remindedIds.includes(statement.fromUserId)
+                          ? tx(locale, 'Reminded', 'Recordado')
+                          : remindingId === statement.fromUserId
+                            ? tx(locale, 'Sending…', 'Enviando…')
+                            : tx(locale, 'Remind', 'Recordar')}
+                      </Button>
+                    ) : null}
                   </span>
                 </li>
               ))}

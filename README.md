@@ -117,12 +117,33 @@ OPENAI_API_KEY=your_openai_api_key
 OPENAI_OCR_MODEL=gpt-4.1-mini
 OPENAI_OCR_COOLDOWN_SECONDS=20
 OPENAI_OCR_DAILY_LIMIT=30
+RESEND_API_KEY=your_resend_api_key
+EMAIL_FROM="Split2 <avisos@split.izluis.com>"
+EMAIL_REPLY_TO=optional_reply_address
 ```
 
 (Template file is included as `.env.example`.)
 
 `NEXT_PUBLIC_APP_URL` is used for auth confirmation and invite email redirects so links open your deployed domain instead of localhost.
 `SUPABASE_SERVICE_ROLE_KEY` is required for server-side admin flows (invites and placeholder members). Keep it server-only.
+
+## Email notifications
+Account emails (sign-up confirmation, group invites for new emails) are sent by Supabase Auth through
+its custom SMTP setting (Resend). Activity emails are sent by the app itself through Resend's API
+(`src/lib/email/`), after the response, so they never slow down an action:
+
+| Event | Who gets it |
+| --- | --- |
+| New expense | Everyone with a share, plus the payer; for itemized receipts with unclaimed items, the whole group |
+| Settlement recorded | The payer and the receiver (except whoever recorded it) |
+| Friend request / accepted | The other person |
+| Balance reminder ("Remind" button in the balance summary) | The member who owes you; at most once a day per person and group |
+
+Placeholder members, pending invites and people who turned emails off on their profile are skipped.
+Each email uses the person's `profiles.preferred_locale` (filled from their browser language, editable
+on the profile page). Without `RESEND_API_KEY`, emails are printed to the server console.
+
+Requires `supabase/migrations/031_email_notifications.sql` and `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Local Setup
 1. Install deps:
