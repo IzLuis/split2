@@ -1,12 +1,13 @@
 "use client";
 
 import { createContext, useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+// Split2: Animate UI's drop-in Popover springs the menu open from its trigger.
 import {
   Button as AriaButton,
   Dialog as AriaDialog,
   DialogTrigger as AriaDialogTrigger,
   Popover as AriaPopover,
-} from "react-aria-components";
+} from "@animate-ui/react/primitives/react-aria";
 import {
   MENU_DIVIDER_COMPACT,
   MENU_ITEM,

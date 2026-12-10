@@ -154,6 +154,15 @@ assigned round-robin at sign-up and changeable on the profile page. Settle-all a
 `supabase/migrations/032_settle_all_and_member_colors.sql`; before it runs, colors fall back to a
 stable hash of the user id.
 
+## Motion (Animate UI)
+Interactive primitives come from [Animate UI](https://animate-ui.com) (`@animate-ui/react`): the
+BoardUI Switch, segmented control, dropdown and the profile color picker import their React Aria
+pieces from `@animate-ui/react/primitives/react-aria` instead of `react-aria-components` (same API,
+Motion inside). Parts are found by `data-slot` (e.g. `switch-thumb`, `radio-group-indicator`).
+Numbers roll with its `SlidingNumber` (`src/components/animated-number.tsx`). It respects reduced
+motion. `package.json` overrides its `motion` peer (it asks for 14; the app uses 15, whose API it
+uses unchanged). License: MIT + Commons Clause (fine to use in an app, not to resell the components).
+
 ## Install as an app
 `src/app/manifest.ts` plus the icons in `public/` make Split2 installable (Chrome's "Install app",
 or "Add to Home Screen" on a phone). Start URL is `/app`.

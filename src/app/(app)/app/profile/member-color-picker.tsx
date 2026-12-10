@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Radio, RadioGroup, Label } from 'react-aria-components';
+import { Radio, RadioGroup, Label } from '@animate-ui/react/primitives/react-aria';
 import { motion } from 'motion/react';
 import { RiCheckLine, RiPaletteLine } from '@remixicon/react';
 import { MemberAvatar } from '@/components/member-avatar';
@@ -28,7 +28,8 @@ export function MemberColorPicker({
     const previous = color;
     setColor(next);
     startTransition(async () => {
-      const result = await updateMemberColorAction(next);
+      // A thrown error (network, expired session) must not take the page down.
+      const result = await updateMemberColorAction(next).catch(() => ({ ok: false }));
       if (!result.ok) {
         setColor(previous);
         toast.error(tx(locale, 'Could not save your color.', 'No se pudo guardar tu color.'));
@@ -67,7 +68,7 @@ export function MemberColorPicker({
               value={String(index)}
               aria-label={`${tx(locale, 'Color', 'Color')} ${index + 1}`}
               className={cx(
-                'group flex size-9 cursor-pointer items-center justify-center rounded-full outline-none transition-transform',
+                'flex size-9 cursor-pointer items-center justify-center rounded-full outline-none transition-transform',
                 'hover:scale-110 data-[pressed]:scale-95 data-[disabled]:cursor-wait',
                 'data-[selected]:ring-2 data-[selected]:ring-offset-2 data-[selected]:ring-offset-background-primary-default',
                 'data-[focus-visible]:ring-2 data-[focus-visible]:ring-border-focus-ring data-[focus-visible]:ring-offset-2 data-[focus-visible]:ring-offset-background-primary-default',
@@ -75,7 +76,11 @@ export function MemberColorPicker({
                 memberColorClasses(index).ring,
               )}
             >
-              <RiCheckLine className="size-5 scale-0 text-text-white transition-transform group-data-[selected]:scale-100" aria-hidden />
+              {({ isSelected }) => (
+                <span data-slot="radio-group-indicator" className="flex items-center justify-center">
+                  {isSelected ? <RiCheckLine className="size-5 text-text-white" aria-hidden /> : null}
+                </span>
+              )}
             </Radio>
           ))}
         </div>

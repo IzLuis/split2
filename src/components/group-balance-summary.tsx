@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from 'react';
 import { calculateGroupBalances, type LedgerExpense, type LedgerSettlement } from '@/lib/domain/balances';
-import { formatCurrency } from '@/lib/utils';
 import { tx } from '@/lib/i18n/shared';
 import { toggleGroupCalculationModeAction } from '@/app/(app)/app/groups/[groupId]/actions';
 import { sendBalanceReminderAction } from '@/app/(app)/app/groups/[groupId]/reminder-actions';
@@ -14,7 +13,7 @@ import { Switch } from '@/components/base/switch/switch';
 import { Alert, Card, CardHeader } from '@/components/ui/surface';
 import { cx } from '@/utils/cx';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AnimatedNumber } from '@/components/animated-number';
+import { AnimatedMoney } from '@/components/animated-number';
 import { MemberAvatar } from '@/components/member-avatar';
 
 type GroupBalanceSummaryProps = {
@@ -206,10 +205,10 @@ export function GroupBalanceSummary({
                       </span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-                      <AnimatedNumber
-                        value={statement.amountCents}
-                        format={(cents) => formatCurrency(Math.round(cents), defaultCurrency)}
-                        className="text-body-bold tabular-nums text-text-primary"
+                      <AnimatedMoney
+                        cents={statement.amountCents}
+                        currency={defaultCurrency}
+                        className="text-body-bold text-text-primary"
                       />
                       {statement.toUserId === currentUserId && remindableUserIds.includes(statement.fromUserId) ? (
                         <Button
@@ -276,10 +275,7 @@ export function GroupBalanceSummary({
                     </span>
                     <Chip variant="bold" color={positive ? 'lime' : 'rose'} className="tabular-nums">
                       <span className="sm:hidden">{positive ? '+' : '−'}</span>
-                      <AnimatedNumber
-                        value={Math.abs(balance)}
-                        format={(cents) => formatCurrency(Math.round(cents), defaultCurrency)}
-                      />
+                      <AnimatedMoney cents={balance} currency={defaultCurrency} />
                     </Chip>
                   </span>
                 </motion.li>

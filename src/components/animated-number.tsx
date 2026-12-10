@@ -1,66 +1,67 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { animate, useReducedMotion } from 'motion/react';
+import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number';
+import { cx } from '@/utils/cx';
+import { formatCurrency } from '@/lib/utils';
 
-function wholeNumber(value: number) {
-  return String(Math.round(value));
+/*
+ * Numbers that roll into place like an odometer (Animate UI's SlidingNumber):
+ * from 0 on first view, then from the old value to the new one. The rolling
+ * digits are hidden from screen readers, which get the final value as text.
+ * Animate UI honours reduced motion on its own.
+ */
+
+/** A whole number, e.g. a count on a stat tile. Safe to render from server components. */
+export function AnimatedNumber({ value, className }: { value: number; className?: string }) {
+  const rounded = Math.round(value);
+  return (
+    <span className={cx('inline-flex tabular-nums', className)}>
+      <SlidingNumber number={rounded} thousandSeparator="," aria-hidden />
+      <span className="sr-only">{rounded}</span>
+    </span>
+  );
 }
 
-/**
- * Counts up to `value` on first paint, then from the old value to the new one.
- * The ticking text is written straight to the DOM (no re-render per frame);
- * screen readers get the final value. Reduced motion shows it right away.
- */
-export function AnimatedNumber({
-  value,
-  format = wholeNumber,
-  duration = 0.7,
+/** Splits "MX$4,000.00" around its digits so only the digits roll. */
+function moneyParts(cents: number, currency: string) {
+  const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() });
+  const parts = formatter.formatToParts(cents / 100);
+  const firstDigit = parts.findIndex((part) => part.type === 'integer');
+  const lastDigit = parts.findLastIndex((part) => part.type === 'integer' || part.type === 'fraction');
+  const join = (list: Intl.NumberFormatPart[]) =>
+    list.filter((part) => part.type !== 'minusSign').map((part) => part.value).join('');
+  return {
+    prefix: join(parts.slice(0, firstDigit)),
+    suffix: join(parts.slice(lastDigit + 1)),
+    decimals: formatter.resolvedOptions().maximumFractionDigits ?? 2,
+  };
+}
+
+/** A money amount in cents. The sign is left to the caller (balances show it as a label or chip). */
+export function AnimatedMoney({
+  cents,
+  currency,
   className,
 }: {
-  value: number;
-  /** Defaults to a whole number. Leave it out when rendering from a server component. */
-  format?: (value: number) => string;
-  duration?: number;
+  cents: number;
+  currency: string;
   className?: string;
 }) {
-  const reduceMotion = useReducedMotion();
-  const nodeRef = useRef<HTMLSpanElement>(null);
-  const formatRef = useRef(format);
-  const previous = useRef<number | null>(null);
-
-  useEffect(() => {
-    formatRef.current = format;
-  });
-
-  useEffect(() => {
-    const node = nodeRef.current;
-    if (!node) return;
-    const from = previous.current ?? 0;
-    previous.current = value;
-
-    if (reduceMotion || from === value) {
-      node.textContent = formatRef.current(value);
-      return;
-    }
-
-    const controls = animate(from, value, {
-      duration,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: (latest) => {
-        node.textContent = formatRef.current(latest);
-      },
-    });
-    return () => controls.stop();
-  }, [value, duration, reduceMotion]);
-
-  const finalText = format(value);
+  const magnitude = Math.abs(Math.round(cents));
+  const { prefix, suffix, decimals } = moneyParts(magnitude, currency);
   return (
-    <span className={className}>
-      <span ref={nodeRef} aria-hidden>
-        {finalText}
+    <span className={cx('inline-flex items-baseline tabular-nums', className)}>
+      <span aria-hidden className="inline-flex items-baseline">
+        {prefix}
+        <SlidingNumber
+          number={magnitude / 100}
+          decimalPlaces={decimals}
+          decimalSeparator="."
+          thousandSeparator=","
+        />
+        {suffix}
       </span>
-      <span className="sr-only">{finalText}</span>
+      <span className="sr-only">{formatCurrency(magnitude, currency)}</span>
     </span>
   );
 }

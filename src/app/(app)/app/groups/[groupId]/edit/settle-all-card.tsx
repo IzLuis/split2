@@ -39,7 +39,11 @@ export function SettleAllCard({
 
   const settle = () => {
     startTransition(async () => {
-      const result = await settleAllDebtsAction(groupId);
+      const result = await settleAllDebtsAction(groupId).catch(() => ({
+        ok: false,
+        count: 0,
+        message: tx(locale, 'Could not settle the debts. Try again.', 'No se pudieron saldar las deudas. Inténtalo de nuevo.'),
+      }));
       if (!result.ok) {
         toast.error(result.message);
         return;
