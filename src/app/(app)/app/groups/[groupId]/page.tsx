@@ -1,8 +1,10 @@
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import {
   RiAddLine,
   RiArrowDownSLine,
   RiCalendarEventLine,
+  RiCheckDoubleLine,
   RiDeleteBinLine,
   RiExchangeDollarLine,
   RiFileList3Line,
@@ -11,7 +13,7 @@ import {
   RiSettings3Line,
   RiTeamLine,
 } from '@remixicon/react';
-import { Avatar } from '@/components/base/avatar/avatar';
+import { MemberAvatar } from '@/components/member-avatar';
 import { Chip } from '@/components/base/badges/chip';
 import { Counter } from '@/components/base/badges/counter';
 import { Button } from '@/components/base/buttons/button';
@@ -59,6 +61,9 @@ export default async function GroupDetailPage({
   const memberMapRecord = Object.fromEntries(
     members.map((member) => [member.user_id, formatMemberLabel(member.profiles, locale)]),
   );
+  const colorByUser = new Map(members.map((member) => [member.user_id, member.color_index]));
+  const memberColorRecord = Object.fromEntries(colorByUser);
+  const colorOf = (userId: string) => colorByUser.get(userId) ?? 0;
 
   const ledgerExpenses = summary.expenses.map((expense) => ({
     id: expense.id,
@@ -194,6 +199,7 @@ export default async function GroupDetailPage({
         ledgerExpenses={ledgerExpenses}
         ledgerSettlements={ledgerSettlements}
         memberMap={memberMapRecord}
+        memberColors={memberColorRecord}
         defaultCurrency={group.default_currency || 'USD'}
         unresolvedItemizedCount={unresolvedItemized.length}
         unresolvedItemizedMessage={unresolvedItemizedMessage}
@@ -225,8 +231,8 @@ export default async function GroupDetailPage({
                 }
               />
             ) : (
-              <ul className="mt-4 flex flex-col divide-y divide-separator-border">
-                {summary.expenses.map((expense) => {
+              <ul className="animate-stagger mt-4 flex flex-col divide-y divide-separator-border">
+                {summary.expenses.map((expense, expenseIndex) => {
                   const hasTip = (expense.tip_amount_cents ?? 0) > 0 && Number(expense.tip_percentage ?? 0) > 0;
                   const hasDeliveryFee = (expense.delivery_fee_cents ?? 0) > 0;
                   const derived = getDerivedItemized(expense);
@@ -245,17 +251,23 @@ export default async function GroupDetailPage({
                     );
                   }
                   return (
-                    <li key={expense.id}>
+                    <li key={expense.id} style={{ '--i': expenseIndex } as CSSProperties}>
                       <Link
                         href={`/app/groups/${groupId}/expenses/${expense.id}`}
                         className="-mx-2 flex items-start gap-3 rounded-2xl px-2 py-3 outline-none transition-colors hover:bg-background-secondary-default focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                       >
-                        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-background-secondary-default">
-                          {expense.is_itemized ? (
-                            <RiFileList3Line className="size-[18px] text-foreground-icon-secondary" aria-hidden />
-                          ) : (
-                            <RiReceiptLine className="size-[18px] text-foreground-icon-secondary" aria-hidden />
-                          )}
+                        <span className="relative mt-0.5 shrink-0">
+                          <MemberAvatar
+                            name={memberMap.get(expense.paid_by) || '?'}
+                            colorIndex={colorOf(expense.paid_by)}
+                          />
+                          <span className="absolute -bottom-1 -end-1 flex size-[18px] items-center justify-center rounded-full bg-background-primary-default shadow-xs ring-1 ring-border-button-default">
+                            {expense.is_itemized ? (
+                              <RiFileList3Line className="size-3 text-foreground-icon-secondary" aria-hidden />
+                            ) : (
+                              <RiReceiptLine className="size-3 text-foreground-icon-secondary" aria-hidden />
+                            )}
+                          </span>
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-body-semibold text-text-primary">{expense.title}</p>
@@ -306,16 +318,38 @@ export default async function GroupDetailPage({
                 {tx(locale, 'No settlements recorded yet.', 'Aún no hay pagos registrados.')}
               </p>
             ) : (
-              <ul className="mt-4 flex flex-col divide-y divide-separator-border">
-                {summary.settlements.map((settlement) => (
-                  <li key={settlement.id} className="flex items-start justify-between gap-3 py-3">
-                    <div className="min-w-0">
+              <ul className="animate-stagger mt-4 flex flex-col divide-y divide-separator-border">
+                {summary.settlements.map((settlement, settlementIndex) => (
+                  <li key={settlement.id} style={{ '--i': settlementIndex } as CSSProperties} className="flex items-start justify-between gap-3 py-3">
+                    <span className="mt-0.5 flex shrink-0 items-center" aria-hidden>
+                      <MemberAvatar
+                        size="sm"
+                        name={memberMap.get(settlement.payer_id) || '?'}
+                        colorIndex={colorOf(settlement.payer_id)}
+                        className="ring-2 ring-background-primary-default"
+                      />
+                      <MemberAvatar
+                        size="sm"
+                        name={memberMap.get(settlement.receiver_id) || '?'}
+                        colorIndex={colorOf(settlement.receiver_id)}
+                        className="-ms-1 ring-2 ring-background-primary-default"
+                      />
+                    </span>
+                    <div className="min-w-0 flex-1">
                       <p className="text-body-regular text-text-secondary">
                         <span className="text-body-semibold text-text-primary">{memberMap.get(settlement.payer_id) || tx(locale, 'Unknown', 'Desconocido')}</span>{' '}
                         {tx(locale, 'paid', 'pagó')}{' '}
                         <span className="text-body-semibold text-text-primary">{memberMap.get(settlement.receiver_id) || tx(locale, 'Unknown', 'Desconocido')}</span>
                       </p>
-                      <p className="text-caption-1-medium text-text-tertiary">{formatDate(settlement.settled_on, locale)}</p>
+                      <p className="flex flex-wrap items-center gap-1.5 text-caption-1-medium text-text-tertiary">
+                        {formatDate(settlement.settled_on, locale)}
+                        {settlement.settled_via === 'settle_all' ? (
+                          <Chip variant="caption" color="purple" className="gap-1">
+                            <RiCheckDoubleLine className="size-3" aria-hidden />
+                            {tx(locale, 'Settled all from settings', 'Saldado desde la configuración')}
+                          </Chip>
+                        ) : null}
+                      </p>
                       {settlement.note ? <p className="mt-1 text-caption-1-regular text-text-secondary">{settlement.note}</p> : null}
                     </div>
                     <span className="shrink-0 text-body-semibold tabular-nums text-text-primary">
@@ -336,7 +370,7 @@ export default async function GroupDetailPage({
                 const label = formatMemberLabel(member.profiles, locale);
                 return (
                   <li key={member.user_id} className="flex items-center gap-2.5">
-                    <Avatar size="md" initials={(label.trim()[0] ?? '?').toUpperCase()} color={member.profiles?.is_dummy ? 'neutral' : 'blue'} />
+                    <MemberAvatar name={label} colorIndex={member.color_index} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-body-medium text-text-primary">{label}</p>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1">

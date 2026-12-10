@@ -27,6 +27,7 @@ import {
   type CreateExpenseActionState,
   type CreateExpenseFormState,
 } from './actions';
+import { MemberDot } from '@/components/member-avatar';
 
 const initialState: CreateExpenseActionState = {
   success: false,
@@ -77,6 +78,7 @@ function MemberRow({
           name={`participant_${member.user_id}_included`}
           defaultChecked={participantState?.included ?? true}
         />
+        <MemberDot colorIndex={member.color_index} />
         {formatMemberLabel(member.profiles, locale)}
       </label>
       {showAmount ? (

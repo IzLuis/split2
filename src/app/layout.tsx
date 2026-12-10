@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { getRequestLocale } from '@/lib/i18n/server';
@@ -10,6 +10,22 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"], axes: ["opsz
 export const metadata: Metadata = {
   title: "Split2",
   description: "Simple shared expense tracking for friends and family",
+  applicationName: "Split2",
+  appleWebApp: { capable: true, title: "Split2", statusBarStyle: "black-translucent" },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
 };
 
 // Applies the saved theme (or the system preference) before first paint so

@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode, Ref } from "react";
-import { Switch as AriaSwitch } from "react-aria-components";
+// Split2: Animate UI's drop-in Switch springs the thumb marked data-slot="switch-thumb".
+import { Switch as AriaSwitch } from "@animate-ui/react/primitives/react-aria";
 import type { SwitchProps as AriaSwitchProps } from "react-aria-components";
 import { cx, sortCx } from "@/utils/cx";
 
@@ -110,6 +111,7 @@ export function SwitchTrack({
     >
       {/* Thumb */}
       <span
+        data-slot="switch-thumb"
         className={cx(
           "absolute flex items-center justify-center",
           "bg-linear-to-b from-control-indicator-background from-[43.837%] to-control-indicator-background-subtle",

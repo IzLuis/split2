@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { RiAddLine, RiArrowRightSLine, RiGroupLine } from '@remixicon/react';
 import { ensureProfile } from '@/lib/auth';
@@ -49,11 +50,12 @@ export default async function DashboardPage() {
           className="bg-background-primary-default py-12"
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {groups.map((group) => (
+        <div className="animate-stagger grid gap-4 sm:grid-cols-2">
+          {groups.map((group, index) => (
             <Link
               key={group.id}
               href={`/app/groups/${group.id}`}
+              style={{ '--i': index } as CSSProperties}
               className="hover-lift group flex flex-col gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5 shadow-xs outline-none hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
               <div className="flex items-start justify-between gap-3">

@@ -27,7 +27,14 @@ export type ProfileStats = {
     date: string;
   } | null;
   favoriteSplitType: 'equal' | 'custom' | 'percentage' | null;
+  /** Last 12 months, oldest first, per currency: what you paid vs. what you consumed. */
+  monthlyByCurrency: Record<string, MonthlyPoint[]>;
+  /** Your consumption per group, largest first (top 6), per currency. */
+  sharesByGroup: Record<string, Array<{ groupId: string; label: string; amountCents: number }>>;
+  splitTypeCounts: Record<'equal' | 'custom' | 'percentage', number>;
 };
+
+export type MonthlyPoint = { month: string; paidCents: number; shareCents: number };
 
 export type GlobalAdminStats = {
   usersCount: number;
@@ -59,7 +66,23 @@ export type GlobalAdminStats = {
     expensesCount: number;
     totalsByCurrency: CurrencyTotals;
   }>;
+  /** Last 12 months, oldest first: how many expenses and settlements were recorded. */
+  monthlyActivity: Array<{ month: string; expenses: number; settlements: number }>;
 };
+
+/** 'YYYY-MM' keys for the last `count` months, oldest first, ending with the current month (UTC). */
+export function lastMonthKeys(count = 12, now = new Date()) {
+  const keys: string[] = [];
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1));
+    keys.push(`${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`);
+  }
+  return keys;
+}
+
+function monthOf(value: unknown) {
+  return String(value ?? '').slice(0, 7);
+}
 
 function normalizeLower(value: string | null | undefined) {
   return String(value ?? '').trim().toLowerCase();
@@ -207,7 +230,7 @@ export async function getProfileStats(
         .eq('created_by', userId),
       supabase
         .from('expenses')
-        .select('total_amount_cents, currency')
+        .select('total_amount_cents, currency, expense_date')
         .eq('paid_by', userId),
       supabase
         .from('settlements')
@@ -253,36 +276,85 @@ export async function getProfileStats(
   const shareRows = sharesResult.data ?? [];
   const ocrScansCount = ocrCountResult.count ?? 0;
 
+  const monthKeys = lastMonthKeys(12);
+  const monthIndex = new Map(monthKeys.map((key, index) => [key, index]));
+  const monthlyByCurrency: Record<string, MonthlyPoint[]> = {};
+  const monthlyFor = (currency: string) => {
+    const code = currency.trim().toUpperCase();
+    monthlyByCurrency[code] ??= monthKeys.map((month) => ({ month, paidCents: 0, shareCents: 0 }));
+    return monthlyByCurrency[code];
+  };
+  const shareCentsByGroup = new Map<string, CurrencyTotals>();
+
   const shareExpenseIds = [...new Set(shareRows.map((row) => row.expense_id))];
   const sharesByCurrency: CurrencyTotals = {};
   if (shareExpenseIds.length > 0) {
     const { data: shareCurrencies, error: shareCurrenciesError } = await supabase
       .from('expenses')
-      .select('id, currency')
+      .select('id, currency, expense_date, group_id')
       .in('id', shareExpenseIds);
 
     if (shareCurrenciesError) {
       throw new Error(`Could not load share currencies stats: ${shareCurrenciesError.message}`);
     }
 
-    const currencyByExpenseId = new Map(
-      (shareCurrencies ?? []).map((expense) => [String(expense.id), String(expense.currency)]),
+    const expenseById = new Map(
+      (shareCurrencies ?? []).map((expense) => [String(expense.id), expense]),
     );
 
     for (const share of shareRows) {
-      const currency = currencyByExpenseId.get(String(share.expense_id));
-      if (!currency) continue;
-      addCurrencyAmount(sharesByCurrency, currency, Number(share.share_amount_cents));
+      const expense = expenseById.get(String(share.expense_id));
+      if (!expense) continue;
+      const currency = String(expense.currency);
+      const amount = Number(share.share_amount_cents);
+      addCurrencyAmount(sharesByCurrency, currency, amount);
+
+      const slot = monthIndex.get(monthOf(expense.expense_date));
+      if (slot !== undefined && Number.isFinite(amount)) {
+        monthlyFor(currency)[slot].shareCents += Math.round(amount);
+      }
+
+      const groupId = String(expense.group_id ?? '');
+      if (groupId) {
+        const totals = shareCentsByGroup.get(groupId) ?? {};
+        addCurrencyAmount(totals, currency, amount);
+        shareCentsByGroup.set(groupId, totals);
+      }
+    }
+  }
+
+  const sharesByGroup: ProfileStats['sharesByGroup'] = {};
+  if (shareCentsByGroup.size > 0) {
+    const { data: groupRows } = await supabase
+      .from('groups')
+      .select('id, name')
+      .in('id', [...shareCentsByGroup.keys()]);
+    const groupName = new Map((groupRows ?? []).map((group) => [String(group.id), String(group.name)]));
+    for (const [groupId, totals] of shareCentsByGroup) {
+      for (const [currency, amountCents] of Object.entries(totals)) {
+        if (amountCents <= 0) continue;
+        (sharesByGroup[currency] ??= []).push({
+          groupId,
+          label: groupName.get(groupId) ?? '—',
+          amountCents,
+        });
+      }
+    }
+    for (const currency of Object.keys(sharesByGroup)) {
+      sharesByGroup[currency] = sharesByGroup[currency]
+        .sort((a, b) => b.amountCents - a.amountCents)
+        .slice(0, 6);
     }
   }
 
   const paidTotalsByCurrency: CurrencyTotals = {};
   for (const expense of paidExpenses) {
-    addCurrencyAmount(
-      paidTotalsByCurrency,
-      String(expense.currency),
-      Number(expense.total_amount_cents),
-    );
+    const amount = Number(expense.total_amount_cents);
+    addCurrencyAmount(paidTotalsByCurrency, String(expense.currency), amount);
+    const slot = monthIndex.get(monthOf(expense.expense_date));
+    if (slot !== undefined && Number.isFinite(amount)) {
+      monthlyFor(String(expense.currency))[slot].paidCents += Math.round(amount);
+    }
   }
 
   const netTotalsByCurrency: CurrencyTotals = {};
@@ -350,6 +422,9 @@ export async function getProfileStats(
       }
       : null,
     favoriteSplitType,
+    monthlyByCurrency,
+    sharesByGroup,
+    splitTypeCounts,
   };
 }
 
@@ -376,8 +451,8 @@ export async function getGlobalAdminStats(): Promise<{ stats: GlobalAdminStats |
     await Promise.all([
       admin.from('profiles').select('id, email, full_name, username, is_dummy'),
       admin.from('groups').select('id, name'),
-      admin.from('expenses').select('id, group_id, created_by, total_amount_cents, currency, is_itemized'),
-      admin.from('settlements').select('id, amount_cents, currency'),
+      admin.from('expenses').select('id, group_id, created_by, total_amount_cents, currency, is_itemized, expense_date'),
+      admin.from('settlements').select('id, amount_cents, currency, settled_on'),
       admin
         .from('friend_requests')
         .select('id', { count: 'exact', head: true })
@@ -484,6 +559,18 @@ export async function getGlobalAdminStats(): Promise<{ stats: GlobalAdminStats |
     }
   }
 
+  const adminMonthKeys = lastMonthKeys(12);
+  const adminMonthIndex = new Map(adminMonthKeys.map((key, index) => [key, index]));
+  const monthlyActivity = adminMonthKeys.map((month) => ({ month, expenses: 0, settlements: 0 }));
+  for (const expense of expenses) {
+    const slot = adminMonthIndex.get(monthOf(expense.expense_date));
+    if (slot !== undefined) monthlyActivity[slot].expenses += 1;
+  }
+  for (const settlement of settlements) {
+    const slot = adminMonthIndex.get(monthOf(settlement.settled_on));
+    if (slot !== undefined) monthlyActivity[slot].settlements += 1;
+  }
+
   for (const settlement of settlements) {
     addCurrencyAmount(
       settlementTotalsByCurrency,
@@ -534,6 +621,7 @@ export async function getGlobalAdminStats(): Promise<{ stats: GlobalAdminStats |
       largestExpense,
       topSpenders,
       busiestGroups,
+      monthlyActivity,
     },
   };
 }

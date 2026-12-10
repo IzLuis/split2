@@ -10,6 +10,8 @@ export type ExpenseEvent = {
 export type GroupMember = {
   user_id: string;
   role: 'owner' | 'member';
+  /** The person's color slot, the same in every group (see lib/member-colors). */
+  color_index: number;
   invited_at: string | null;
   accepted_at: string | null;
   profiles: {
@@ -56,6 +58,8 @@ export type SettlementWithProfiles = {
   created_at: string;
   payer_id: string;
   receiver_id: string;
+  /** 'settle_all' when created by "Settle all debts" in the group settings. */
+  settled_via?: 'manual' | 'settle_all';
 };
 
 export type ExpenseItemWithClaims = {

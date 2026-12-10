@@ -6,6 +6,8 @@ export type FriendProfile = {
   full_name: string | null;
   username: string | null;
   is_dummy?: boolean;
+  /** Color slot, filled in by the page (lib/member-colors). */
+  color_index?: number;
 };
 
 export type FriendRequestWithProfiles = {

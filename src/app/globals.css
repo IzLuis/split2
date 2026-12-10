@@ -9,6 +9,100 @@
  */
 @import "../styles/globals.css";
 
+/*
+ * Member colors: every person keeps one of these 10 hues in every group
+ * (profiles.color_index). `member-N` is the solid mark (dots, chart bars),
+ * `-soft` the avatar fill and `-ink` the initials on top of it.
+ */
+:root {
+  --member-0: var(--color-blue-500);
+  --member-0-soft: var(--color-blue-100);
+  --member-0-ink: var(--color-blue-700);
+  --member-1: var(--color-amber-600);
+  --member-1-soft: var(--color-amber-100);
+  --member-1-ink: var(--color-amber-700);
+  --member-2: var(--color-teal-600);
+  --member-2-soft: var(--color-teal-100);
+  --member-2-ink: var(--color-teal-700);
+  --member-3: var(--color-purple-500);
+  --member-3-soft: var(--color-purple-100);
+  --member-3-ink: var(--color-purple-700);
+  --member-4: var(--color-rose-500);
+  --member-4-soft: var(--color-rose-100);
+  --member-4-ink: var(--color-rose-700);
+  --member-5: var(--color-lime-600);
+  --member-5-soft: var(--color-lime-100);
+  --member-5-ink: var(--color-lime-700);
+  --member-6: var(--color-sky-600);
+  --member-6-soft: var(--color-sky-100);
+  --member-6-ink: var(--color-sky-700);
+  --member-7: var(--color-orange-500);
+  --member-7-soft: var(--color-orange-100);
+  --member-7-ink: var(--color-orange-700);
+  --member-8: var(--color-emerald-600);
+  --member-8-soft: var(--color-emerald-100);
+  --member-8-ink: var(--color-emerald-700);
+  --member-9: var(--color-indigo-500);
+  --member-9-soft: var(--color-indigo-100);
+  --member-9-ink: var(--color-indigo-700);
+}
+
+.dark {
+  --member-0-soft: color-mix(in oklab, var(--color-blue-500) 24%, transparent);
+  --member-0-ink: var(--color-blue-300);
+  --member-1-soft: color-mix(in oklab, var(--color-amber-500) 24%, transparent);
+  --member-1-ink: var(--color-amber-300);
+  --member-2-soft: color-mix(in oklab, var(--color-teal-500) 24%, transparent);
+  --member-2-ink: var(--color-teal-300);
+  --member-3-soft: color-mix(in oklab, var(--color-purple-500) 24%, transparent);
+  --member-3-ink: var(--color-purple-300);
+  --member-4-soft: color-mix(in oklab, var(--color-rose-500) 24%, transparent);
+  --member-4-ink: var(--color-rose-300);
+  --member-5-soft: color-mix(in oklab, var(--color-lime-500) 24%, transparent);
+  --member-5-ink: var(--color-lime-300);
+  --member-6-soft: color-mix(in oklab, var(--color-sky-500) 24%, transparent);
+  --member-6-ink: var(--color-sky-300);
+  --member-7-soft: color-mix(in oklab, var(--color-orange-500) 24%, transparent);
+  --member-7-ink: var(--color-orange-300);
+  --member-8-soft: color-mix(in oklab, var(--color-emerald-500) 24%, transparent);
+  --member-8-ink: var(--color-emerald-300);
+  --member-9-soft: color-mix(in oklab, var(--color-indigo-500) 24%, transparent);
+  --member-9-ink: var(--color-indigo-300);
+}
+
+@theme inline {
+  --color-member-0: var(--member-0);
+  --color-member-0-soft: var(--member-0-soft);
+  --color-member-0-ink: var(--member-0-ink);
+  --color-member-1: var(--member-1);
+  --color-member-1-soft: var(--member-1-soft);
+  --color-member-1-ink: var(--member-1-ink);
+  --color-member-2: var(--member-2);
+  --color-member-2-soft: var(--member-2-soft);
+  --color-member-2-ink: var(--member-2-ink);
+  --color-member-3: var(--member-3);
+  --color-member-3-soft: var(--member-3-soft);
+  --color-member-3-ink: var(--member-3-ink);
+  --color-member-4: var(--member-4);
+  --color-member-4-soft: var(--member-4-soft);
+  --color-member-4-ink: var(--member-4-ink);
+  --color-member-5: var(--member-5);
+  --color-member-5-soft: var(--member-5-soft);
+  --color-member-5-ink: var(--member-5-ink);
+  --color-member-6: var(--member-6);
+  --color-member-6-soft: var(--member-6-soft);
+  --color-member-6-ink: var(--member-6-ink);
+  --color-member-7: var(--member-7);
+  --color-member-7-soft: var(--member-7-soft);
+  --color-member-7-ink: var(--member-7-ink);
+  --color-member-8: var(--member-8);
+  --color-member-8-soft: var(--member-8-soft);
+  --color-member-8-ink: var(--member-8-ink);
+  --color-member-9: var(--member-9);
+  --color-member-9-soft: var(--member-9-soft);
+  --color-member-9-ink: var(--member-9-ink);
+}
+
 /* Soft accent glow behind the app shell. */
 .app-shell-bg {
   background-color: var(--color-background-full);
@@ -142,6 +236,17 @@
   .hover-lift:hover {
     transform: translateY(-2px);
     box-shadow: 0 14px 28px -20px color-mix(in oklab, var(--color-black) 45%, transparent);
+  }
+
+  .hover-lift:active {
+    transform: translateY(0) scale(0.985);
+    transition-duration: 0.08s;
+  }
+
+  /* Children rise in one after another; set --i on each child (capped so long lists don't lag). */
+  .animate-stagger > * {
+    animation: enter-fade 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(min(var(--i, 0), 12) * 45ms + 60ms);
   }
 
   .event-accordion__chevron {
