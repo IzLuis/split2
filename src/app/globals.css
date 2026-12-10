@@ -128,7 +128,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .animate-enter {
-    animation: enter-fade 0.35s ease both;
+    animation: enter-fade 0.35s ease backwards;
   }
 
   .hover-lift {
